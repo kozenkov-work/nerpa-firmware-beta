@@ -2,6 +2,9 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
+#include <locale>
+#include <sstream>
 #include <stdexcept>
 
 void Stack::push(Value value) {
@@ -37,6 +40,16 @@ void Stack::math(int operationId) {
     if (operationId == 7) {
         const bool value = pop().getBool();
         push(!value);
+        return;
+    }
+
+    if (operationId == 8) {
+        const double value = pop().getNumber();
+        std::ostringstream text;
+        text.imbue(std::locale::classic());
+        text.precision(std::numeric_limits<double>::digits10);
+        text << value;
+        push(text.str());
         return;
     }
 
