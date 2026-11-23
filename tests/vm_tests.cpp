@@ -27,6 +27,11 @@ public:
         return 0;
     }
     double analogRead(int) override { return analogReadValue; }
+    int timeDelay(double milliseconds) override {
+        delays.push_back(milliseconds);
+        return 0;
+    }
+    double timeMillis() override { return timeMillisValue; }
     bool shouldStop() override {
         ++stopChecks;
         return stopAfterChecks > 0 && stopChecks >= stopAfterChecks;
@@ -38,6 +43,8 @@ public:
     std::vector<std::pair<int, double>> analogWrites;
     int digitalReadValue = 0;
     double analogReadValue = 0.25;
+    std::vector<double> delays;
+    double timeMillisValue = 123.0;
     int stopChecks = 0;
     int stopAfterChecks = 0;
 };
@@ -94,12 +101,10 @@ void testMathVariablesAndTypes() {
 15:CONST 0 4
 16:GET 0
 17:HOST 4
-18:POP
 19:CONST 2 0
 20:CONST 2 1
 21:MATH 4
 22:HOST 0
-23:POP
 24:CONST 1 1
 25:CONST 1 0
 26:MATH 6
@@ -108,7 +113,6 @@ void testMathVariablesAndTypes() {
 29:CONST 0 2
 30:GET 1
 31:HOST 2
-32:POP
 33:CONST 3 0
 34:SET 3
 35:GET 3
@@ -143,7 +147,7 @@ void testArithmeticAndComparisons() {
             "11:CONST 0 " + std::to_string(item.a) + "\n"
             "12:CONST 0 " + std::to_string(item.b) + "\n"
             "13:MATH " + std::to_string(item.operation) + "\n"
-            "14:HOST 4\n15:POP\n16:CONST 3 0\n17:RET\n";
+            "14:HOST 4\n16:CONST 3 0\n17:RET\n";
         run(source, host);
         expectNear(host.analogWrites.at(0).second, 0.5, "Numeric MATH result is wrong");
     }
@@ -163,7 +167,6 @@ void testArithmeticAndComparisons() {
 14:CONST 0 2
 15:GET 0
 16:HOST 2
-17:POP
 18:CONST 0 3
 19:CONST 0 2
 20:GT
@@ -171,7 +174,6 @@ void testArithmeticAndComparisons() {
 22:CONST 0 2
 23:GET 0
 24:HOST 2
-25:POP
 26:CONST 1 1
 27:CONST 1 1
 28:EQ
@@ -179,7 +181,6 @@ void testArithmeticAndComparisons() {
 30:CONST 0 2
 31:GET 0
 32:HOST 2
-33:POP
 34:CONST 3 0
 35:RET
 )", host);
@@ -207,14 +208,11 @@ void testControlFlowAndDup() {
 16:CONST 2 1
 17:DUP
 18:HOST 0
-19:POP
 20:HOST 0
-21:POP
 22:CONST 3 0
 23:RET
 30:CONST 2 2
 31:HOST 0
-32:POP
 33:CONST 3 0
 34:RET
 )", host);
@@ -233,18 +231,15 @@ void testHostIds() {
 10:CONST 0 2
 11:CONST 0 1
 12:HOST 1
-13:POP
 14:CONST 0 2
 15:CONST 1 1
 16:HOST 2
-17:POP
 18:CONST 0 13
 19:HOST 3
 20:POP
 21:CONST 0 4
 22:CONST 0 0.5
 23:HOST 4
-24:POP
 25:CONST 0 34
 26:HOST 5
 27:POP
@@ -257,6 +252,35 @@ void testHostIds() {
            "analog_write ID is wrong");
 }
 
+void testNumberToStringAndTime() {
+    TestHost host;
+    run(R"(*config
+1:10
+*strings
+0:"value="
+*code
+0:CONST 3 0
+1:RET
+10:CONST 2 0
+11:CONST 0 12.5
+12:MATH 8
+13:MATH 4
+14:HOST 0
+15:CONST 0 2.5
+16:HOST 6
+17:CONST 0 4
+18:HOST 7
+19:HOST 4
+20:CONST 3 0
+21:RET
+)", host);
+    expect(host.output == std::vector<std::string>{"value=12.5"},
+           "Number-to-string conversion failed");
+    expect(host.delays == std::vector<double>{2.5}, "time_delay ID or argument is wrong");
+    expect(host.analogWrites.size() == 1 && host.analogWrites[0].second == 123.0,
+           "time_millis did not push elapsed time");
+}
+
 void testErrors() {
     expectThrow("*code\n0:CONST 3 0\n1:RET\n", "Missing loop config was ignored");
     expectThrow("*code\n0:CONST 3 0\n1:RET\n*config\n1:0\n", "Section order was ignored");
@@ -265,6 +289,7 @@ void testErrors() {
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:GET 99\n", "Unknown variable was ignored");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 0 1\n11:CONST 0 0\n12:MATH 3\n", "Division by zero was ignored");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 1\n", "Invalid null was accepted");
+    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 0 -1\n11:HOST 6\n", "Negative time delay was accepted");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:HOST 99\n", "Unknown host function was ignored");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:RET\n", "Missing loop return value was ignored");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n11:CONST 3 0\n12:RET\n", "Extra loop return values were ignored");
@@ -280,6 +305,7 @@ int main() {
         testArithmeticAndComparisons();
         testControlFlowAndDup();
         testHostIds();
+        testNumberToStringAndTime();
         testErrors();
         std::cout << "All VM tests passed\n";
         return 0;

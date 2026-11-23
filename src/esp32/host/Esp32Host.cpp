@@ -6,6 +6,9 @@
 
 #include "driver/gpio.h"
 #include "esp_err.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 namespace {
 constexpr ledc_mode_t PWM_MODE = LEDC_LOW_SPEED_MODE;
@@ -29,6 +32,10 @@ Esp32Host::~Esp32Host() {
     }
 }
 
+void Esp32Host::startProgram() {
+    programStartUs_ = esp_timer_get_time();
+}
+
 void Esp32Host::debugPrint(const std::string& text) {
     std::printf("%s\n", text.c_str());
     consolePrinter_(context_, text);
@@ -36,6 +43,20 @@ void Esp32Host::debugPrint(const std::string& text) {
 
 bool Esp32Host::shouldStop() {
     return stopChecker_(context_);
+}
+
+int Esp32Host::timeDelay(double milliseconds) {
+    const double ticks = std::ceil(milliseconds / portTICK_PERIOD_MS);
+    if (ticks > portMAX_DELAY) {
+        std::printf("time_delay(%f): timeout is too large\n", milliseconds);
+        return ESP_ERR_INVALID_ARG;
+    }
+    vTaskDelay(static_cast<TickType_t>(ticks));
+    return ESP_OK;
+}
+
+double Esp32Host::timeMillis() {
+    return static_cast<double>(esp_timer_get_time() - programStartUs_) / 1000.0;
 }
 
 int Esp32Host::pinMode(int pin, int mode) {

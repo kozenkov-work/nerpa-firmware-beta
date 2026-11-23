@@ -1,6 +1,7 @@
 #include "vm.h"
 
 #include <cstdint>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -15,6 +16,7 @@ int constId(double value) {
 }
 
 void VM::run(const Program& program, Host* host) {
+    if (host != nullptr) host->startProgram();
     load_program(program);
     while (run_next_instruction(host)) {
     }
@@ -150,20 +152,15 @@ bool VM::run_next_instruction(Host* host) {
             switch (static_cast<HostFunction>(instruction.arg1)) {
                 case HostFunction::DebugPrint:
                     host->debugPrint(stack_.pop().getString());
-                    stack_.push(0);
                     break;
-
-                case HostFunction::DebugPrintInt: {
-                    host->debugPrint(std::to_string(stack_.pop().getInt()));
-                    stack_.push(0);
-                    break;
-                }
 
                 case HostFunction::PinMode: {
                     if (stack_.size() < 2) throw std::runtime_error("pinMode: expected pin and mode");
                     const int mode = stack_.pop().getInt();
                     const int pin = stack_.pop().getInt();
-                    stack_.push(host->pinMode(pin, mode));
+                    if (host->pinMode(pin, mode) != 0) {
+                        throw std::runtime_error("pin_mode: host operation failed");
+                    }
                     break;
                 }
 
@@ -171,7 +168,9 @@ bool VM::run_next_instruction(Host* host) {
                     if (stack_.size() < 2) throw std::runtime_error("digitalWrite: expected pin and value");
                     const bool value = stack_.pop().getBool();
                     const int pin = stack_.pop().getInt();
-                    stack_.push(host->digitalWrite(pin, value ? 1 : 0));
+                    if (host->digitalWrite(pin, value ? 1 : 0) != 0) {
+                        throw std::runtime_error("digital_write: host operation failed");
+                    }
                     break;
                 }
 
@@ -185,7 +184,9 @@ bool VM::run_next_instruction(Host* host) {
                     if (stack_.size() < 2) throw std::runtime_error("analogWrite: expected pin and value");
                     const double value = stack_.pop().getNumber();
                     const int pin = stack_.pop().getInt();
-                    stack_.push(host->analogWrite(pin, value));
+                    if (host->analogWrite(pin, value) != 0) {
+                        throw std::runtime_error("analog_write: host operation failed");
+                    }
                     break;
                 }
 
@@ -196,6 +197,21 @@ bool VM::run_next_instruction(Host* host) {
                     stack_.push(value);
                     break;
                 }
+
+                case HostFunction::TimeDelay: {
+                    const double milliseconds = stack_.pop().getNumber();
+                    if (!std::isfinite(milliseconds) || milliseconds < 0.0) {
+                        throw std::runtime_error("time_delay: invalid timeout");
+                    }
+                    if (host->timeDelay(milliseconds) != 0) {
+                        throw std::runtime_error("time_delay: host operation failed");
+                    }
+                    break;
+                }
+
+                case HostFunction::TimeMillis:
+                    stack_.push(host->timeMillis());
+                    break;
 
                 default:
                     throw std::runtime_error("HOST: unknown function ID");
@@ -219,7 +235,7 @@ bool VM::run_next_instruction(Host* host) {
         case OpCode::RET: {
             if (state.callStack.empty()) throw std::runtime_error("RET: call stack is empty");
             const Execution::CallFrame frame = state.callStack.back();
-            if (frame.entryFunction && stack_.size() != frame.stackBase + 1) {
+            if (stack_.size() != frame.stackBase + 1) {
                 throw std::runtime_error("RET: function must return exactly one value");
             }
             state.callStack.pop_back();

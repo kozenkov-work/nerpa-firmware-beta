@@ -27,6 +27,7 @@ idf_component_register(
         esp_driver_spi
         esp_driver_ledc
         esp_adc
+        esp_timer
 )
 
 set_target_properties(${COMPONENT_LIB} PROPERTIES

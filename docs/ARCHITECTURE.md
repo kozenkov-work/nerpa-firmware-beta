@@ -68,12 +68,12 @@ The ESP32 component CMake file (`src/esp32/main/CMakeLists.txt`) compiles the sh
 The VM core is platform-independent. It must not include ESP-IDF, Arduino or any hardware headers.
 
 - **`Value`** — a tagged value: `std::variant<double, std::string, bool, std::monostate>` implementing contract `number`, `string`, `bool` and `null`, with checked typed getters.
-- **`Stack`** — operand stack over `std::vector<Value>` with contract `MATH` dispatch (numeric, string and boolean operations), comparisons and legacy arithmetic wrappers. Underflow, invalid types and division by zero throw instead of silently leaving the stack unchanged.
+- **`Stack`** — operand stack over `std::vector<Value>` with contract `MATH` dispatch (numeric, string and boolean operations, including number-to-string conversion), comparisons and legacy arithmetic wrappers. Underflow, invalid types and division by zero throw instead of silently leaving the stack unchanged.
 - **`Instruction`** — `{ OpCode op; int arg1; double arg2; }`; the floating-point second argument allows fractional `CONST number` values. Contract opcodes: `CONST, POP, DUP, MATH, GET, SET, EQ, LT, GT, JMP, JMPF, CALL, RET, HOST`. Legacy arithmetic and `HALT` remain supported.
 - **`Program`** — instruction vector, typed `config` values, typed default-initialized `variables`, string table (`strings`) and source line mapping (`lineToIndex`). Config defines the setup line (ID 0, default 0), required loop line (ID 1) and a boolean parameter (ID 2, default true).
 - **`Tokenizer`** — `load(filename)` and `loadFromString(text)` parse sections only in contract order (`*config`, `*variables`, `*strings`, `*code`), validate arguments and duplicate IDs, require a loop line, apply config defaults and verify setup/loop targets. Errors throw `std::exception` (callers handle them).
-- **`VM`** — `run(const Program&, Host*)` calls setup once, then invokes loop repeatedly until `Host::shouldStop()` requests cancellation. It uses an operand stack, call frames and a per-run mutable copy of variables. Every function, including setup/loop, must leave exactly one new value on `RET`; entry-function results are discarded. Reaching the end of a function without `RET` is an error. `SET` enforces the declared variable type.
-- **`Host`** — abstract platform interface: `debugPrint`, `pinMode`, `digitalWrite`, `digitalRead`, `analogWrite`, `analogRead`, `shouldStop`. Contract Host IDs 0–5 map to debug string output, GPIO and analog operations; ID 6 is a backward-compatible numeric debug extension. `shouldStop()` defaults to `false`; the VM polls it every 32 executed instructions and after each loop call.
+- **`VM`** — `run(const Program&, Host*)` resets the host program timer, calls setup once, then invokes loop repeatedly until `Host::shouldStop()` requests cancellation. It uses an operand stack, call frames and a per-run mutable copy of variables. Every function, including setup/loop, must leave exactly one new value on `RET`; entry-function results are discarded. Reaching the end of a function without `RET` is an error. `SET` enforces the declared variable type.
+- **`Host`** — abstract platform interface: `debugPrint`, GPIO/analog operations, `timeDelay`, `timeMillis`, `startProgram` and `shouldStop`. Contract Host IDs 0–5 map to debug string output, GPIO and analog operations; IDs 6–7 provide millisecond delay and elapsed program time. Host operations with a `[]` return signature consume their arguments without pushing a result; GPIO/analog write failures are reported as VM errors. `shouldStop()` defaults to `false`; the VM polls it every 32 executed instructions and after each loop call.
 
 The Desktop target (`src/main.cpp`) loads a hardcoded program path (`./program_files/file.txt`) and runs it with `DesktopHost`.
 
@@ -193,6 +193,7 @@ Do not enable automatic formatting on mount failure unless the user explicitly r
 - `digitalRead()` reads a GPIO level.
 - `analogWrite()` validates a 0–1 value and drives LEDC PWM at 5 kHz with 8-bit resolution. One timer is initialized lazily; GPIOs are assigned to eight channels by `pin % 8`, and a collision between different GPIOs is reported as an error.
 - `analogRead()` uses the ESP-IDF ADC oneshot API on ADC1/ADC2, 12-bit resolution and 12 dB attenuation. Raw values are normalized to 0–1 without voltage calibration; initialization and read failures are logged and reported to the VM.
+- `timeDelay()` blocks the current FreeRTOS task for the requested millisecond interval; `timeMillis()` uses `esp_timer_get_time()` relative to the `startProgram()` timestamp captured by each `VM::run()`.
 - `shouldStop()` calls back into `App` and reports a debounced RESET press.
 
 `Esp32Host` receives a context pointer plus console and stop-check callbacks in its constructor; the callbacks point back to the owning `App` instance.
@@ -260,7 +261,7 @@ Treat these as the current expected wiring, not as permission to change it.
 
 **ESP32:** `src/esp32/` is an ESP-IDF project (`IDF_TARGET=esp32`), application component set to C++17. The user develops on Omarchy (Arch-based Linux) with ESP-IDF 6.1 invoked through the local `esp32.sh` wrapper. Inspect the wrapper before suggesting build commands.
 
-The firmware component declares dependencies on: `u8g2`, `fatfs`, `sdmmc`, `esp_driver_gpio`, `esp_driver_i2c`, `esp_driver_spi`, `esp_driver_ledc`, `esp_adc`.
+The firmware component declares dependencies on: `u8g2`, `fatfs`, `sdmmc`, `esp_driver_gpio`, `esp_driver_i2c`, `esp_driver_spi`, `esp_driver_ledc`, `esp_adc`, `esp_timer`.
 
 `NERPA_DISPLAY_DIAGNOSTIC` is a CMake option that switches the firmware to an OLED-only diagnostic loop.
 

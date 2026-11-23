@@ -2,8 +2,6 @@
 
 #include <cmath>
 #include <iostream>
-#include <limits>
-#include <locale>
 #include <sstream>
 #include <stdexcept>
 
@@ -44,12 +42,9 @@ void Stack::math(int operationId) {
     }
 
     if (operationId == 8) {
-        const double value = pop().getNumber();
-        std::ostringstream text;
-        text.imbue(std::locale::classic());
-        text.precision(std::numeric_limits<double>::digits10);
-        text << value;
-        push(text.str());
+        std::ostringstream output;
+        output << pop().getNumber();
+        push(output.str());
         return;
     }
 
