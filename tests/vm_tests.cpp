@@ -199,8 +199,8 @@ void testControlFlowAndDup() {
 *code
 0:CONST 3 0
 1:RET
-10:CALL 30
-11:POP
+10:CONST 2 2
+11:CALL 30
 12:CONST 1 0
 13:JMPF 16
 14:CONST 2 0
@@ -211,9 +211,7 @@ void testControlFlowAndDup() {
 20:HOST 0
 22:CONST 3 0
 23:RET
-30:CONST 2 2
-31:HOST 0
-33:CONST 3 0
+30:HOST 0
 34:RET
 )", host);
     expect(host.output == std::vector<std::string>({"called", "done", "done"}),
@@ -294,7 +292,6 @@ void testErrors() {
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:RET\n", "Missing loop return value was ignored");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n11:CONST 3 0\n12:RET\n", "Extra loop return values were ignored");
     expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n", "Function without RET was accepted");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CALL 20\n11:RET\n20:RET\n", "Nested CALL return rule was ignored");
 }
 
 }

@@ -1,10 +1,17 @@
 #include "web_host.h"
 
+#include <emscripten.h>
+
 #include <cmath>
 #include <utility>
 
 WebHost::WebHost(Print print, ReadPin readPin)
     : print_(std::move(print)), readPin_(std::move(readPin)) {}
+
+void WebHost::startProgram() {
+    programStart_ = emscripten_get_now();
+    delayUntil_ = 0.0;
+}
 
 void WebHost::debugPrint(const std::string& text) {
     if (print_) print_(text);
@@ -47,4 +54,18 @@ double WebHost::analogRead(int pin) {
     const double value = readPin_(pin, true, current);
     debugPrint("Аналоговое чтение GPIO " + std::to_string(pin) + " → " + std::to_string(value));
     return value;
+}
+
+int WebHost::timeDelay(double milliseconds) {
+    if (!std::isfinite(milliseconds) || milliseconds < 0.0) return -1;
+    delayUntil_ = timeMillis() + milliseconds;
+    return 0;
+}
+
+double WebHost::timeMillis() {
+    return emscripten_get_now() - programStart_;
+}
+
+bool WebHost::isWaiting() {
+    return timeMillis() < delayUntil_;
 }

@@ -235,7 +235,7 @@ bool VM::run_next_instruction(Host* host) {
         case OpCode::RET: {
             if (state.callStack.empty()) throw std::runtime_error("RET: call stack is empty");
             const Execution::CallFrame frame = state.callStack.back();
-            if (stack_.size() != frame.stackBase + 1) {
+            if (frame.entryFunction && stack_.size() != frame.stackBase + 1) {
                 throw std::runtime_error("RET: function must return exactly one value");
             }
             state.callStack.pop_back();

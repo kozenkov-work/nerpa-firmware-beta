@@ -35,6 +35,7 @@ int nerpa_load_program(const char* text) {
     try {
         host = WebHost(printLine, readPin);
         vm.load_program(Tokenizer().loadFromString(text));
+        host.startProgram();
         ready = true;
         return 1;
     } catch (const std::exception& error) {
@@ -45,6 +46,7 @@ int nerpa_load_program(const char* text) {
 
 int nerpa_step() {
     if (!ready) return 0;
+    if (host.isWaiting()) return 1;
 
     try {
         ready = vm.run_next_instruction(&host);
