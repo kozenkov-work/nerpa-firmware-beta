@@ -6,14 +6,12 @@ if(NOT EMSCRIPTEN)
 endif()
 
 set(vm_dir "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+include("${vm_dir}/vm/sources.cmake")
 
 add_executable(nerpa_web
     main.cpp
     host.cpp
-    "${vm_dir}/vm.cpp"
-    "${vm_dir}/stack.cpp"
-    "${vm_dir}/value.cpp"
-    "${vm_dir}/tokenizer.cpp"
+    ${nerpa_vm_sources}
 )
 target_include_directories(nerpa_web PRIVATE "${vm_dir}")
 set_target_properties(nerpa_web PROPERTIES

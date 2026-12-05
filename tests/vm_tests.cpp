@@ -1,5 +1,5 @@
-#include "tokenizer.h"
-#include "vm.h"
+#include "legacy/tokenizer.h"
+#include "legacy/vm.h"
 
 #include <cmath>
 #include <iostream>
@@ -90,7 +90,7 @@ void testMathVariablesAndTypes() {
 *strings
 0:"Nerpa"
 1:"!"
-*code
+*text
 0:CONST 3 0
 1:RET
 10:CONST 0 4
@@ -141,7 +141,7 @@ void testArithmeticAndComparisons() {
     const ArithmeticCase cases[] = {{0, 0.25, 0.25}, {1, 0.75, 0.25}, {3, 0.25, 0.5}};
     for (const ArithmeticCase& item : cases) {
         TestHost host;
-        const std::string source = "*config\n1:10\n*code\n"
+        const std::string source = "*config\n1:10\n*text\n"
             "0:CONST 3 0\n1:RET\n"
             "10:CONST 0 4\n"
             "11:CONST 0 " + std::to_string(item.a) + "\n"
@@ -157,7 +157,7 @@ void testArithmeticAndComparisons() {
 1:10
 *variables
 0:1
-*code
+*text
 0:CONST 3 0
 1:RET
 10:CONST 0 1
@@ -196,7 +196,7 @@ void testControlFlowAndDup() {
 0:"unused"
 1:"done"
 2:"called"
-*code
+*text
 0:CONST 3 0
 1:RET
 10:CONST 2 2
@@ -223,7 +223,7 @@ void testHostIds() {
     host.digitalReadValue = 1;
     run(R"(*config
 1:10
-*code
+*text
 0:CONST 3 0
 1:RET
 10:CONST 0 2
@@ -256,7 +256,7 @@ void testNumberToStringAndTime() {
 1:10
 *strings
 0:"value="
-*code
+*text
 0:CONST 3 0
 1:RET
 10:CONST 2 0
@@ -280,18 +280,18 @@ void testNumberToStringAndTime() {
 }
 
 void testErrors() {
-    expectThrow("*code\n0:CONST 3 0\n1:RET\n", "Missing loop config was ignored");
-    expectThrow("*code\n0:CONST 3 0\n1:RET\n*config\n1:0\n", "Section order was ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:POP\n", "POP underflow was ignored");
-    expectThrow("*config\n1:10\n*variables\n0:0\n*code\n0:CONST 3 0\n1:RET\n10:CONST 1 1\n11:SET 0\n", "SET type mismatch was ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:GET 99\n", "Unknown variable was ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 0 1\n11:CONST 0 0\n12:MATH 3\n", "Division by zero was ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 1\n", "Invalid null was accepted");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 0 -1\n11:HOST 6\n", "Negative time delay was accepted");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:HOST 99\n", "Unknown host function was ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:RET\n", "Missing loop return value was ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n11:CONST 3 0\n12:RET\n", "Extra loop return values were ignored");
-    expectThrow("*config\n1:10\n*code\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n", "Function without RET was accepted");
+    expectThrow("*text\n0:CONST 3 0\n1:RET\n", "Missing loop config was ignored");
+    expectThrow("*text\n0:CONST 3 0\n1:RET\n*config\n1:0\n", "Section order was ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:POP\n", "POP underflow was ignored");
+    expectThrow("*config\n1:10\n*variables\n0:0\n*text\n0:CONST 3 0\n1:RET\n10:CONST 1 1\n11:SET 0\n", "SET type mismatch was ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:GET 99\n", "Unknown variable was ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:CONST 0 1\n11:CONST 0 0\n12:MATH 3\n", "Division by zero was ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:CONST 3 1\n", "Invalid null was accepted");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:CONST 0 -1\n11:HOST 6\n", "Negative time delay was accepted");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:HOST 99\n", "Unknown host function was ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:RET\n", "Missing loop return value was ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n11:CONST 3 0\n12:RET\n", "Extra loop return values were ignored");
+    expectThrow("*config\n1:10\n*text\n0:CONST 3 0\n1:RET\n10:CONST 3 0\n", "Function without RET was accepted");
 }
 
 }

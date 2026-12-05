@@ -22,4 +22,4 @@ while IFS='=' read -r name value; do
     esac
 done < <("$IDF_ACTIVATE_SCRIPT" -e)
 
-exec idf.py -C "$PROJECT_DIR/src/esp32" "$@"
+exec idf.py -C "$PROJECT_DIR/src/hosts/esp32" "$@"

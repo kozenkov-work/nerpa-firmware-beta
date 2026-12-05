@@ -1,0 +1,91 @@
+#include "decoder/parsing.h"
+
+#include "instructions/operand_format.h"
+
+namespace decoder {
+namespace {
+
+using instructions::Opcode;
+
+Opcode opcodeFromName(std::string_view name) {
+    constexpr std::pair<std::string_view, Opcode> names[] = {
+        {"CONST", Opcode::Const}, {"POP", Opcode::Pop}, {"DUP", Opcode::Dup},
+        {"MATH", Opcode::Math}, {"EQ", Opcode::Eq}, {"LT", Opcode::Lt},
+        {"GT", Opcode::Gt}, {"JMP", Opcode::Jmp}, {"JMPF", Opcode::Jmpf},
+        {"CALL", Opcode::Call}, {"RET", Opcode::Ret}, {"GET", Opcode::Get},
+        {"SET", Opcode::Set}, {"HOST", Opcode::Host},
+    };
+    for (const auto& [label, opcode] : names) {
+        if (name == label) return opcode;
+    }
+    throw std::runtime_error("Unknown instruction: " + std::string(name));
+}
+
+Constant constant(ValueType type, std::string_view value) {
+    switch (type) {
+        case ValueType::Int: return parsing::signedWord(value);
+        case ValueType::Float: return parsing::floating(value);
+        case ValueType::Bool: return parsing::boolean(value);
+        case ValueType::Str: return parsing::hex<StringId>(value);
+        case ValueType::None:
+            if (value == "0") return std::monostate{};
+            throw std::runtime_error("CONST: none value must be 0");
+        case ValueType::Array: break;
+    }
+    throw std::runtime_error("CONST: unsupported type");
+}
+
+LineOperand decodeOperand(Opcode opcode, std::string_view text) {
+    using instructions::OperandKind;
+    const auto kind = instructions::operandFormat(opcode).kind;
+    const auto first = parsing::takeToken(text);
+    const auto second = kind == OperandKind::Constant ? parsing::takeToken(text) : std::string_view{};
+    if (!text.empty() || (kind == OperandKind::None && !first.empty())) {
+        throw std::runtime_error("Unexpected instruction operand");
+    }
+
+    switch (kind) {
+        case OperandKind::None: return std::monostate{};
+        case OperandKind::Constant: return constant(parsing::valueType(first), second);
+        case OperandKind::MathId: return parsing::hex<std::uint16_t>(first, 4);
+        case OperandKind::VariableId: return parsing::variableId(first);
+        case OperandKind::Address: return parsing::integer<LineNumber>(first);
+        case OperandKind::HostId: return parsing::hex<std::uint8_t>(first, 2);
+    }
+    throw std::runtime_error("Unknown operand kind");
+}
+
+} // namespace
+
+LineIndex indexText(ByteSource& source, SectionRange range) {
+    parsing::Reader reader(source, range, range.begin);
+    LineIndex index;
+    std::string line;
+
+    while (reader.position() < range.end) {
+        const auto offset = reader.position();
+        reader.next(line);
+        if (parsing::trim(line).empty()) continue;
+        const auto number = parsing::integer<LineNumber>(parsing::splitRecord(line).first);
+        if (!index.emplace(number, offset).second) {
+            throw std::runtime_error("Duplicate code line");
+        }
+    }
+    return index;
+}
+
+std::optional<DecodedLine> decodeLine(ByteSource& source, SectionRange range,
+                                      ByteSource::Offset offset) {
+    parsing::Reader reader(source, range, offset);
+    std::string line;
+    while (reader.next(line)) {
+        if (parsing::trim(line).empty()) continue;
+        auto [key, body] = parsing::splitRecord(line);
+        const auto number = parsing::integer<LineNumber>(key);
+        const auto opcode = opcodeFromName(parsing::takeToken(body));
+        return DecodedLine{number, opcode, decodeOperand(opcode, body), reader.position()};
+    }
+    return std::nullopt;
+}
+
+} // namespace decoder

@@ -1,11 +1,12 @@
-#include "tokenizer.h"
-#include "vm.h"
+#include "hosts/shared/memory_byte_source.hpp"
+#include "vm/vm.h"
 #include "web_host.h"
 
 #include <emscripten.h>
 
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <string>
 
 EM_ASYNC_JS(double, readWebPin, (int pin, int analog, double value), {
@@ -21,7 +22,8 @@ double readPin(int pin, bool analog, double value) {
     return readWebPin(pin, analog, value);
 }
 
-VM vm;
+std::unique_ptr<decoder::MemoryByteSource> source;
+nerpa::VM vm;
 WebHost host(printLine, readPin);
 std::string lastError;
 bool ready = false;
@@ -34,8 +36,9 @@ int nerpa_load_program(const char* text) {
     lastError.clear();
     try {
         host = WebHost(printLine, readPin);
-        vm.load_program(Tokenizer().loadFromString(text));
-        host.startProgram();
+        auto nextSource = std::make_unique<decoder::MemoryByteSource>(text);
+        vm.prepare(*nextSource);
+        source = std::move(nextSource);
         ready = true;
         return 1;
     } catch (const std::exception& error) {
@@ -49,7 +52,7 @@ int nerpa_step() {
     if (host.isWaiting()) return 1;
 
     try {
-        ready = vm.run_next_instruction(&host);
+        ready = vm.step(host) == nerpa::StepResult::Continue;
         return ready ? 1 : 0;
     } catch (const std::exception& error) {
         ready = false;

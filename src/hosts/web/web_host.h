@@ -1,6 +1,6 @@
 #pragma once
 
-#include "host.h"
+#include "hosts/shared/host.h"
 
 #include <functional>
 #include <unordered_map>

@@ -31,37 +31,20 @@ Nerpa/
 ├── docs/
 │   └── ARCHITECTURE.md     # This document
 └── src/                    # Shared VM core + Desktop platform
-    ├── main.cpp            # Desktop entry point
-    ├── stack.h/.cpp        # Operand stack
-    ├── value.h/.cpp        # VM value type
-    ├── instruction.h       # OpCode enum and Instruction struct
-    ├── program.h           # Program representation
-    ├── tokenizer.h/.cpp    # Program text → Program
-    ├── vm.h/.cpp           # Execution engine
-    ├── host.h              # Host interface (platform abstraction)
-    ├── desktop_host.h/.cpp # Desktop implementation of Host
-    ├── file_loader.h/.cpp  # File reading helper
-    └── esp32/              # ESP32 firmware (ESP-IDF project)
-        ├── CMakeLists.txt          # ESP-IDF project root
-        ├── main/
-        │   ├── CMakeLists.txt      # Component registration, includes shared VM sources
-        │   ├── idf_component.yml
-        │   └── main.cpp            # app_main()
-        ├── app/
-        │   ├── App.h/.cpp          # Application state machine and coordination
-        ├── display/
-        │   ├── Display.h/.cpp      # U8G2 + ESP-IDF I2C OLED driver
-        ├── input/
-        │   ├── Buttons.h/.cpp      # GPIO buttons with debounce
-        ├── storage/
-        │   ├── ProgramStorage.h/.cpp # SD card mount and file access
-        ├── host/
-        │   ├── Esp32Host.h/.cpp    # ESP32 implementation of Host
-        └── managed_components/
-            └── u8g2/               # U8G2 library (managed component)
+    ├── data/              # Values and heap objects for the new VM
+    ├── decoder/           # Streaming program decoder
+    ├── instructions/      # Instruction dispatch and handlers
+    ├── stacks/            # Fixed-capacity data and call stacks
+    ├── vm/                # Program preparation and instruction stepping
+    ├── legacy/            # Previous VM, tokenizer, program, stack, and value
+    └── hosts/
+        ├── desktop/       # Entry point, DesktopHost, and CMake project
+        ├── esp32/         # ESP-IDF project and firmware components
+        ├── web/           # Emscripten entry point, host, and CMake project
+        └── shared/        # Host interface and shared adapters
 ```
 
-The ESP32 component CMake file (`src/esp32/main/CMakeLists.txt`) compiles the shared VM sources (`stack.cpp`, `value.cpp`, `tokenizer.cpp`, `vm.cpp`) directly into the firmware component and adds `src/` as an include directory. Platform-specific Desktop files (`main.cpp`, `desktop_host.cpp`, `file_loader.cpp`) are not part of the firmware build.
+The Web and ESP32 entry points and the legacy VM tests use `src/legacy/`. The desktop entry point uses the VM in `src/vm/`.
 
 ## 3. Shared VM core (`src/`)
 
@@ -71,13 +54,13 @@ The VM core is platform-independent. It must not include ESP-IDF, Arduino or any
 - **`Stack`** — operand stack over `std::vector<Value>` with contract `MATH` dispatch (numeric, string and boolean operations, including number-to-string conversion), comparisons and legacy arithmetic wrappers. Underflow, invalid types and division by zero throw instead of silently leaving the stack unchanged.
 - **`Instruction`** — `{ OpCode op; int arg1; double arg2; }`; the floating-point second argument allows fractional `CONST number` values. Contract opcodes: `CONST, POP, DUP, MATH, GET, SET, EQ, LT, GT, JMP, JMPF, CALL, RET, HOST`. Legacy arithmetic and `HALT` remain supported.
 - **`Program`** — instruction vector, typed `config` values, typed default-initialized `variables`, string table (`strings`) and source line mapping (`lineToIndex`). Config defines the setup line (ID 0, default 0), required loop line (ID 1) and a boolean parameter (ID 2, default true).
-- **`Tokenizer`** — `load(filename)` and `loadFromString(text)` parse sections only in contract order (`*config`, `*variables`, `*strings`, `*code`), validate arguments and duplicate IDs, require a loop line, apply config defaults and verify setup/loop targets. Errors throw `std::exception` (callers handle them).
+- **`Tokenizer`** — `load(filename)` and `loadFromString(text)` parse sections only in contract order (`*config`, `*variables`, `*strings`, `*text`), validate arguments and duplicate IDs, require a loop line, apply config defaults and verify setup/loop targets. Errors throw `std::exception` (callers handle them).
 - **`VM`** — `run(const Program&, Host*)` resets the host program timer, calls setup once, then invokes loop repeatedly until `Host::shouldStop()` requests cancellation. It uses an operand stack, call frames and a per-run mutable copy of variables. Every function, including setup/loop, must leave exactly one new value on `RET`; entry-function results are discarded. Reaching the end of a function without `RET` is an error. `SET` enforces the declared variable type.
 - **`Host`** — abstract platform interface: `debugPrint`, GPIO/analog operations, `timeDelay`, `timeMillis`, `startProgram` and `shouldStop`. Contract Host IDs 0–5 map to debug string output, GPIO and analog operations; IDs 6–7 provide millisecond delay and elapsed program time. Host operations with a `[]` return signature consume their arguments without pushing a result; GPIO/analog write failures are reported as VM errors. `shouldStop()` defaults to `false`; the VM polls it every 32 executed instructions and after each loop call.
 
-The Desktop target (`src/main.cpp`) loads a hardcoded program path (`./program_files/file.txt`) and runs it with `DesktopHost`.
+The Desktop target (`src/hosts/desktop/main.cpp`) takes a program path as its first argument and defaults to `./program_files/file.txt`. It prepares the program from a file source and steps the VM with `DesktopHost`.
 
-## 4. ESP32 components (`src/esp32/`)
+## 4. ESP32 components (`src/hosts/esp32/`)
 
 ### `main/` — firmware entry point
 
@@ -185,7 +168,7 @@ Do not enable automatic formatting on mount failure unless the user explicitly r
 
 ### `host/` — ESP32 implementation of VM host operations
 
-`Esp32Host` derives from the shared `Host` interface (`src/host.h`).
+`Esp32Host` derives from the shared `Host` interface (`src/hosts/shared/host.h`).
 
 - `debugPrint()` writes text to UART using `printf` and forwards it through a callback to `App` (console line + screen redraw).
 - `pinMode()` maps VM mode values (0=input, 1=output, 2=input+pullup, 3=input+pulldown) to ESP-IDF GPIO configuration. Unknown modes return -1. See `vm-contract.md`.
@@ -227,7 +210,7 @@ App::runProgram()
 
 ## 6. Shared VM and Desktop boundary
 
-The VM implementation is shared between Desktop and ESP32. Both targets compile the same shared sources; the ESP32 build adds ESP32-specific components, the Desktop build adds `desktop_host.cpp` and `file_loader.cpp`.
+The VM implementation is shared between Desktop and ESP32. Both targets compile the same shared sources. The ESP32 build adds ESP32-specific components, and the desktop build adds `desktop_host.cpp`.
 
 Rules for changes:
 
@@ -259,7 +242,7 @@ Treat these as the current expected wiring, not as permission to change it.
 
 **Desktop:** root `CMakeLists.txt`, C++17, `nerpa` executable plus a `vm_tests` CTest target when `BUILD_TESTING` is enabled (the CMake default). Build and test with `cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure`. Warnings: `-Wall -Wextra -pedantic` (GCC/Clang) or `/W4` (MSVC).
 
-**ESP32:** `src/esp32/` is an ESP-IDF project (`IDF_TARGET=esp32`), application component set to C++17. The user develops on Omarchy (Arch-based Linux) with ESP-IDF 6.1 invoked through the local `esp32.sh` wrapper. Inspect the wrapper before suggesting build commands.
+**ESP32:** `src/hosts/esp32/` is an ESP-IDF project (`IDF_TARGET=esp32`), application component set to C++17. The user develops on Omarchy (Arch-based Linux) with ESP-IDF 6.1 invoked through the local `esp32.sh` wrapper. Inspect the wrapper before suggesting build commands.
 
 The firmware component declares dependencies on: `u8g2`, `fatfs`, `sdmmc`, `esp_driver_gpio`, `esp_driver_i2c`, `esp_driver_spi`, `esp_driver_ledc`, `esp_adc`, `esp_timer`.
 
