@@ -10,8 +10,8 @@ Nerpa is a stack-based virtual machine project with a Desktop target and an ESP3
 2. The application initializes buttons and the OLED display.
 3. The application attempts to mount the SD card.
 4. The user navigates the menu and opens the file list.
-5. A selected file is loaded by `Tokenizer` into a `Program`.
-6. A `VM` executes that program using the ESP32 implementation of `Host`.
+5. A selected file is opened through `decoder::FileByteSource` and prepared by the streaming `nerpa::VM`.
+6. The application steps the VM, which decodes instructions on demand and executes them using the ESP32 implementation of `Host`.
 7. Host debug output is sent to UART and forwarded to the application console shown on the OLED.
 
 The flow above is the implemented code path. Not every part has been physically verified on hardware.
@@ -44,21 +44,20 @@ Nerpa/
         └── shared/        # Host interface and shared adapters
 ```
 
-The Web and ESP32 entry points and the legacy VM tests use `src/legacy/`. The desktop entry point uses the VM in `src/vm/`.
+The Web entry point and the legacy VM tests use `src/legacy/`. The Desktop and ESP32 entry points use the shared VM in `src/vm/`.
 
 ## 3. Shared VM core (`src/`)
 
 The VM core is platform-independent. It must not include ESP-IDF, Arduino or any hardware headers.
 
-- **`Value`** — a tagged value: `std::variant<double, std::string, bool, std::monostate>` implementing contract `number`, `string`, `bool` and `null`, with checked typed getters.
-- **`Stack`** — operand stack over `std::vector<Value>` with contract `MATH` dispatch (numeric, string and boolean operations, including number-to-string conversion), comparisons and legacy arithmetic wrappers. Underflow, invalid types and division by zero throw instead of silently leaving the stack unchanged.
-- **`Instruction`** — `{ OpCode op; int arg1; double arg2; }`; the floating-point second argument allows fractional `CONST number` values. Contract opcodes: `CONST, POP, DUP, MATH, GET, SET, EQ, LT, GT, JMP, JMPF, CALL, RET, HOST`. Legacy arithmetic and `HALT` remain supported.
-- **`Program`** — instruction vector, typed `config` values, typed default-initialized `variables`, string table (`strings`) and source line mapping (`lineToIndex`). Config defines the setup line (ID 0, default 0), required loop line (ID 1) and a boolean parameter (ID 2, default true).
-- **`Tokenizer`** — `load(filename)` and `loadFromString(text)` parse sections only in contract order (`*config`, `*variables`, `*strings`, `*text`), validate arguments and duplicate IDs, require a loop line, apply config defaults and verify setup/loop targets. Errors throw `std::exception` (callers handle them).
-- **`VM`** — `run(const Program&, Host*)` resets the host program timer, calls setup once, then invokes loop repeatedly until `Host::shouldStop()` requests cancellation. It uses an operand stack, call frames and a per-run mutable copy of variables. Every function, including setup/loop, must leave exactly one new value on `RET`; entry-function results are discarded. Reaching the end of a function without `RET` is an error. `SET` enforces the declared variable type.
-- **`Host`** — abstract platform interface: `debugPrint`, GPIO/analog operations, `timeDelay`, `timeMillis`, `startProgram` and `shouldStop`. Contract Host IDs 0–5 map to debug string output, GPIO and analog operations; IDs 6–7 provide millisecond delay and elapsed program time. Host operations with a `[]` return signature consume their arguments without pushing a result; GPIO/analog write failures are reported as VM errors. `shouldStop()` defaults to `false`; the VM polls it every 32 executed instructions and after each loop call.
+- **`Value`** — a tagged value implementing contract `int`, `float`, `bool`, `str` and `none`. Strings and arrays use reference-counted heap objects; typed accessors reject incorrect types.
+- **`DataStack` / `CallStack`** — fixed-capacity stacks for 128 values and 32 call frames. A call frame stores the return offset, data-stack depth and entry-function flag.
+- **Streaming decoder** — scans the four contract sections, indexes source offsets for strings and text lines, and decodes instructions on demand through `ByteSource`. It validates hexadecimal type/operation encodings, constants, section order and duplicate IDs.
+- **Instruction handlers** — implement stack operations, typed arithmetic and conversions, comparisons, variables, control flow and Host calls. Arithmetic checks division by zero, integer overflow and invalid conversions.
+- **`nerpa::VM`** — `prepare(ByteSource&)` indexes a program and initializes variables and stacks; `step(Host&)` executes one instruction. The source must stay alive and unchanged until execution stops. Setup runs once, then loop repeats; each entry function must return exactly one value, which is discarded. `Host::shouldStop()` is checked before every instruction.
+- **`Host`** — abstract platform interface for debug output, GPIO/analog operations, delays, elapsed program time, optional I2C and cooperative cancellation. Host operations with a `[]` return signature consume their arguments without pushing a result; hardware failures are reported as VM errors.
 
-The Desktop target (`src/hosts/desktop/main.cpp`) takes a program path as its first argument and defaults to `./program_files/file.txt`. It prepares the program from a file source and steps the VM with `DesktopHost`.
+The Desktop target (`src/hosts/desktop/main.cpp`) takes a program path as its first argument and defaults to `./program_files/file.txt`. The ESP32 application uses the same `FileByteSource` and VM API with files under `/sdcard`.
 
 ## 4. ESP32 components (`src/hosts/esp32/`)
 
@@ -90,7 +89,7 @@ Main responsibilities:
 
 Important implementation facts:
 
-- `runProgram()` executes the VM synchronously in the application task. While a program runs, the normal UI is not processed, but the VM checks the interrupt-driven RESET flag through `Esp32Host` every 32 instructions and after each loop call. RESET stops execution and leaves the console visible; a second RESET or BACK returns to the file list. UP, DOWN, SELECT and BACK remain available to the running program through `digitalRead`.
+- `runProgram()` executes the new streaming VM synchronously in the application task. While a program runs, the normal UI is not processed, but the VM checks the interrupt-driven RESET flag through `Esp32Host` before every instruction. RESET stops execution and leaves the console visible; a second RESET or BACK returns to the file list. UP, DOWN, SELECT and BACK remain available to the running program through `digitalRead`.
 - Every `debugPrint` from the VM triggers a full screen redraw via the `Esp32Host` callback (`printFromHost` → `printToConsole` + `updateScreen`).
 - The Settings state currently only handles the Back event; the screen shows a placeholder.
 - SD mounting failure is reported on the display for 2 seconds, but setup continues and returns `true`. There is no remount attempt later; a card inserted after boot is not usable until restart.
@@ -132,11 +131,11 @@ The I2C transport uses a 129-byte transfer buffer with bounds checks; I2C error 
 
 | Button | GPIO |
 |---|---:|
-| UP | 13 |
-| DOWN | 14 |
-| SELECT | 27 |
-| BACK | 26 |
-| RESET | 25 |
+| UP | 17 |
+| DOWN | 16 |
+| SELECT / RIGHT | 13 |
+| BACK / LEFT | 4 |
+| RESET | 15 |
 
 Polled buttons use a 40 ms debounce interval. `read()` returns an `Events` structure with one-shot press events. The application polls it from `App::loop()` with a 10 ms delay. The RESET ISR only sets a volatile flag; `readReset()` consumes it in task context and applies a 40 ms interval between accepted events. During VM execution, `readReset()` checks only this flag, so the other buttons remain available to the program.
 
@@ -176,7 +175,7 @@ Do not enable automatic formatting on mount failure unless the user explicitly r
 - `digitalRead()` reads a GPIO level.
 - `analogWrite()` validates a 0–1 value and drives LEDC PWM at 5 kHz with 8-bit resolution. One timer is initialized lazily; GPIOs are assigned to eight channels by `pin % 8`, and a collision between different GPIOs is reported as an error.
 - `analogRead()` uses the ESP-IDF ADC oneshot API on ADC1/ADC2, 12-bit resolution and 12 dB attenuation. Raw values are normalized to 0–1 without voltage calibration; initialization and read failures are logged and reported to the VM.
-- `timeDelay()` blocks the current FreeRTOS task for the requested millisecond interval; `timeMillis()` uses `esp_timer_get_time()` relative to the `startProgram()` timestamp captured by each `VM::run()`.
+- `timeDelay()` blocks the current FreeRTOS task for the requested millisecond interval; `timeMillis()` uses `esp_timer_get_time()` relative to the `startProgram()` timestamp captured when the prepared VM starts stepping.
 - `shouldStop()` calls back into `App` and reports a debounced RESET press.
 
 `Esp32Host` receives a context pointer plus console and stop-check callbacks in its constructor; the callbacks point back to the owning `App` instance.
@@ -203,8 +202,9 @@ app_main()
 App::runProgram()
   ├── ProgramStorage::isProgramAvailable()
   ├── ProgramStorage::programPath()
-  ├── Tokenizer::load(path) → Program
-  └── VM::run(program, &host_)
+  ├── decoder::FileByteSource(path)
+  ├── nerpa::VM::prepare(source)
+  └── while (nerpa::VM::step(host) == Continue)
        └── Host operations → Esp32Host
 ```
 
@@ -230,11 +230,11 @@ Rules for changes:
 | SD SPI | MOSI | 23 |
 | SD SPI | MISO | 19 |
 | SD SPI | SCK | 18 |
-| Buttons | UP | 13 |
-| Buttons | DOWN | 14 |
-| Buttons | SELECT | 27 |
-| Buttons | BACK | 26 |
-| Buttons | RESET | 25 |
+| Buttons | UP | 17 |
+| Buttons | DOWN | 16 |
+| Buttons | SELECT / RIGHT | 13 |
+| Buttons | BACK / LEFT | 4 |
+| Buttons | RESET | 15 |
 
 Treat these as the current expected wiring, not as permission to change it.
 

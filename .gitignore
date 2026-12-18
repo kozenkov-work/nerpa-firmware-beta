@@ -1,10 +1,15 @@
 /build/
-/program_files/
 /eim_config.toml/
 /src/hosts/esp32/build/
 /src/hosts/esp32/sdkconfig
 /src/hosts/esp32/sdkconfig.old
 /src/hosts/esp32/managed_components/
+/src/hosts/esp32/.cache/
+/src/esp32/build/
+/src/esp32/managed_components/
+/src/esp32/sdkconfig
+/src/esp32/sdkconfig.old
+/src/esp32/.cache/
 /src/hosts/esp32/main/idf_component.yml/
 /src/hosts/esp32/sdkconfig.defaults/
 

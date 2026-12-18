@@ -30,6 +30,8 @@ bool Buttons::begin() {
         }
 
         const bool level = gpio_get_level(button->pin) != 0;
+        std::printf("Button GPIO %d initial level: %d\n",
+                    static_cast<int>(button->pin), level ? 1 : 0);
         button->stableState = level;
         button->lastReading = level;
         button->readingChangedAt = xTaskGetTickCount();
@@ -60,7 +62,12 @@ bool Buttons::begin() {
     }
 
     if (success) {
-        std::printf("Buttons configured: UP=13 DOWN=14 SELECT=27 BACK=26; RESET=25 (pull-up, interrupt)\n");
+        std::printf("Buttons configured: UP=%d DOWN=%d SELECT=%d BACK=%d; RESET=%d (pull-up, interrupt)\n",
+                    static_cast<int>(up_.pin), static_cast<int>(down_.pin),
+                    static_cast<int>(select_.pin), static_cast<int>(back_.pin),
+                    static_cast<int>(RESET_PIN));
+        std::printf("RESET GPIO %d initial level: %d\n",
+                    static_cast<int>(RESET_PIN), gpio_get_level(RESET_PIN));
     }
     return success;
 }
@@ -70,6 +77,8 @@ bool Buttons::update(ButtonState& button) {
     const TickType_t now = xTaskGetTickCount();
 
     if (reading != button.lastReading) {
+        std::printf("Button GPIO %d raw level: %d\n",
+                    static_cast<int>(button.pin), reading ? 1 : 0);
         button.lastReading = reading;
         button.readingChangedAt = now;
     }
