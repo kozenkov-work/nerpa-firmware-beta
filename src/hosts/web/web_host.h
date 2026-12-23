@@ -18,8 +18,8 @@ public:
     int pinMode(int pin, int mode) override;
     int digitalWrite(int pin, int value) override;
     int digitalRead(int pin) override;
-    int analogWrite(int pin, double value) override;
-    double analogRead(int pin) override;
+    int analogWrite(int pin, int value) override;
+    int analogRead(int pin) override;
     int timeDelay(double milliseconds) override;
     double timeMillis() override;
     bool isWaiting();
@@ -28,7 +28,7 @@ private:
     struct Pin {
         int mode = 0;
         int digital = 0;
-        double analog = 0.0;
+        int analog = 0;
     };
 
     Print print_;

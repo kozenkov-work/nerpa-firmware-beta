@@ -92,11 +92,11 @@ void VM::executeNext(Host& host) {
     const auto line = decoder::decodeLine(*source_, sections_.text, ip_);
     if (!line) throw std::runtime_error("Function reached end of text without RET");
 
-    using instructions::Opcode;
+    using instructions::InstructionCode;
     instructions::Operand operand;
     std::string text;
-    switch (line->opcode) {
-        case Opcode::Const:
+    switch (line->code) {
+        case InstructionCode::Const:
             operand = std::visit([&](auto value) -> instructions::ConstOperand {
                 if constexpr (std::is_same_v<decltype(value), decoder::StringId>) {
                     const auto entry = strings_.find(value);
@@ -112,33 +112,33 @@ void VM::executeNext(Host& host) {
                 }
             }, std::get<decoder::Constant>(line->operand));
             break;
-        case Opcode::Call:
+        case InstructionCode::Call:
             operand = instructions::CallOperand{
                 lineOffset(lines_, std::get<decoder::LineNumber>(line->operand)),
                 line->nextOffset,
             };
             break;
-        case Opcode::Jmp:
-        case Opcode::Jmpf:
+        case InstructionCode::Jmp:
+        case InstructionCode::Jmpf:
             operand = instructions::JumpOperand{
                 lineOffset(lines_, std::get<decoder::LineNumber>(line->operand)),
             };
             break;
-        case Opcode::Get:
-        case Opcode::Set:
+        case InstructionCode::Get:
+        case InstructionCode::Set:
             operand = instructions::VariableOperand{std::get<decoder::VariableId>(line->operand)};
             break;
-        case Opcode::Host:
+        case InstructionCode::Host:
             operand = instructions::HostOperand{std::get<std::uint16_t>(line->operand)};
             break;
-        case Opcode::Math:
-            operand = instructions::MathOperand{std::get<std::uint16_t>(line->operand)};
+        case InstructionCode::Op:
+            operand = instructions::OperationOperand{std::get<std::uint16_t>(line->operand)};
             break;
         default:
             break;
     }
 
-    const auto result = instructions::dispatch(line->opcode, {data_, calls_}, variables_, host, operand);
+    const auto result = instructions::dispatch(line->code, {data_, calls_}, variables_, host, operand);
     if (result.returnedFromEntry) {
         data_.pop();
         calls_.push({0, data_.size(), true});

@@ -1,9 +1,9 @@
-#include "instructions/handlers/math/math.h"
+#include "instructions/handlers/op/op.h"
 
 #include <cmath>
 #include <limits>
 
-namespace instructions::math {
+namespace instructions::op {
 
 Value runFloat(DataStack& stack, Operation operation) {
     switch (operation) {
@@ -15,14 +15,14 @@ Value runFloat(DataStack& stack, Operation operation) {
             return binary<Float>(stack, [](Float a, Float b) { return a * b; });
         case Operation::Divide:
             return binary<Float>(stack, [](Float a, Float b) {
-                if (b == 0.0f) throw std::runtime_error("MATH: division by zero");
+                if (b == 0.0f) throw std::runtime_error("OP: division by zero");
                 return a / b;
             });
         case Operation::Negate:
             return unary<Float>(stack, [](Float a) { return -a; });
         case Operation::Remainder:
             return binary<Float>(stack, [](Float a, Float b) {
-                if (b == 0.0f) throw std::runtime_error("MATH: remainder by zero");
+                if (b == 0.0f) throw std::runtime_error("OP: remainder by zero");
                 return std::fmod(a, b);
             });
         case Operation::ToInt:
@@ -30,23 +30,23 @@ Value runFloat(DataStack& stack, Operation operation) {
                 const double truncated = std::trunc(static_cast<double>(a));
                 if (!(truncated >= std::numeric_limits<Int>::min() &&
                       truncated <= std::numeric_limits<Int>::max())) {
-                    throw std::runtime_error("MATH: float outside int range");
+                    throw std::runtime_error("OP: float outside int range");
                 }
                 return static_cast<Int>(truncated);
             });
         case Operation::ToBool:
             return unary<Float>(stack, [](Float a) {
-                if (!std::isfinite(a)) throw std::runtime_error("MATH: float must be finite");
+                if (!std::isfinite(a)) throw std::runtime_error("OP: float must be finite");
                 return a != 0.0f;
             });
         case Operation::ToStr:
             return unary<Float>(stack, [](Float a) {
-                if (!std::isfinite(a)) throw std::runtime_error("MATH: float must be finite");
+                if (!std::isfinite(a)) throw std::runtime_error("OP: float must be finite");
                 return formatNumber(a);
             });
         default:
-            throw std::runtime_error("MATH: unsupported float operation");
+            throw std::runtime_error("OP: unsupported float operation");
     }
 }
 
-} // namespace instructions::math
+} // namespace instructions::op

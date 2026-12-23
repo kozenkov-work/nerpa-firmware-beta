@@ -34,17 +34,17 @@ bool equal(const Value& a, const Value& b) {
 
 } // namespace
 
-void compare(DataStack& data, Opcode opcode) {
+void compare(DataStack& data, InstructionCode code) {
     const auto b = data.pop();
     const auto a = data.pop();
-    if (opcode == Opcode::Eq) {
+    if (code == InstructionCode::Eq) {
         data.push(Value{equal(a, b)});
         return;
     }
     if (!isNumber(a.type()) || !isNumber(b.type())) {
         throw std::runtime_error("LT/GT: expected two numbers");
     }
-    data.push(Value{opcode == Opcode::Lt ? number(a) < number(b) : number(a) > number(b)});
+    data.push(Value{code == InstructionCode::Lt ? number(a) < number(b) : number(a) > number(b)});
 }
 
 } // namespace instructions

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "instructions/opcode.h"
+#include "instructions/instruction_code.h"
 #include "stacks/call_stack.h"
 #include "stacks/data_stack.h"
 
@@ -29,10 +29,10 @@ struct CallOperand {
 struct JumpOperand { std::uint64_t targetIp; };
 struct VariableOperand { std::uint16_t id; };
 struct HostOperand { std::uint16_t id; };
-struct MathOperand { std::uint16_t id; };
+struct OperationOperand { std::uint16_t id; };
 
 using Operand = std::variant<std::monostate, ConstOperand, CallOperand,
-                             JumpOperand, VariableOperand, HostOperand, MathOperand>;
+                             JumpOperand, VariableOperand, HostOperand, OperationOperand>;
 using Variables = std::unordered_map<std::uint16_t, Value>;
 
 struct DispatchResult {
@@ -40,7 +40,7 @@ struct DispatchResult {
     bool returnedFromEntry = false;
 };
 
-DispatchResult dispatch(Opcode opcode, Stacks stacks, Variables& variables,
+DispatchResult dispatch(InstructionCode code, Stacks stacks, Variables& variables,
                         Host& host, const Operand& operand = {});
 
 void pushConst(DataStack& stack, const ConstOperand& operand);
@@ -50,10 +50,10 @@ void dup(DataStack& stack);
 std::uint64_t call(CallStack& calls, const DataStack& data, CallOperand operand);
 CallFrame ret(CallStack& calls, const DataStack& data);
 std::optional<std::uint64_t> jumpIfFalse(DataStack& data, JumpOperand operand);
-void compare(DataStack& data, Opcode opcode);
+void compare(DataStack& data, InstructionCode code);
 void get(DataStack& data, const Variables& variables, VariableOperand operand);
 void set(DataStack& data, Variables& variables, VariableOperand operand);
 void invokeHost(DataStack& data, Host& host, HostOperand operand);
-void calculate(DataStack& data, MathOperand operand);
+void executeOperation(DataStack& data, OperationOperand operand);
 
 } // namespace instructions

@@ -15,7 +15,7 @@ int constId(double value) {
 }
 }
 
-void VM::run(const Program& program, Host* host) {
+void VM::run(const Program& program, LegacyHost* host) {
     if (host != nullptr) host->startProgram();
     load_program(program);
     while (run_next_instruction(host)) {
@@ -55,7 +55,7 @@ void VM::load_program(Program program) {
     running_ = true;
 }
 
-bool VM::run_next_instruction(Host* host) {
+bool VM::run_next_instruction(LegacyHost* host) {
     if (!running_) return false;
 
     auto& state = execution_;

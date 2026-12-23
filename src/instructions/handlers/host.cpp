@@ -14,10 +14,6 @@ void checkStatus(int status, const char* message) {
     if (status != 0) throw std::runtime_error(message);
 }
 
-bool normalized(double value) {
-    return value >= 0.0 && value <= 1.0;
-}
-
 std::string_view bytes(const Value& value) {
     const auto text = value.get<Str>();
     return text.len ? std::string_view{text.data, text.len} : std::string_view{};
@@ -51,16 +47,20 @@ void invokeHost(DataStack& data, Host& host, HostOperand operand) {
             return;
         }
         case HostFunction::AnalogWrite: {
-            const auto state = data.pop().get<Float>();
+            const auto value = data.pop();
+            if (value.type() != ValueType::Int) {
+                throw std::runtime_error("analog_write: expected int in 0–4095");
+            }
+            const auto state = value.get<Int>();
             const auto pin = data.pop().get<Int>();
-            if (!normalized(state)) throw std::runtime_error("analog_write: state outside 0–1");
+            if (!Host::validAnalog(state)) throw std::runtime_error("analog_write: state outside 0–4095");
             checkStatus(host.analogWrite(pin, state), "analog_write: host operation failed");
             return;
         }
         case HostFunction::AnalogRead: {
             const auto state = host.analogRead(data.pop().get<Int>());
-            if (!normalized(state)) throw std::runtime_error("analog_read: invalid host result");
-            data.push(Value{static_cast<Float>(state)});
+            if (!Host::validAnalog(state)) throw std::runtime_error("analog_read: invalid host result");
+            data.push(Value{static_cast<Int>(state)});
             return;
         }
         case HostFunction::TimeDelay: {

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-namespace instructions::math {
+namespace instructions::op {
 
 enum class Operation : std::uint8_t {
     Add = 0x00,
@@ -51,8 +51,8 @@ template <class T>
 Value formatNumber(T value) {
     char buffer[64];
     const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), value);
-    if (error != std::errc{}) throw std::runtime_error("MATH: cannot format number");
+    if (error != std::errc{}) throw std::runtime_error("OP: cannot format number");
     return Value::fromString({buffer, static_cast<std::size_t>(end - buffer)});
 }
 
-} // namespace instructions::math
+} // namespace instructions::op

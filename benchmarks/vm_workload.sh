@@ -14,7 +14,7 @@ python3 benchmarks/sum_squares.py "$build_dir"
     -o "$build_dir/vm-workload-legacy"
 "$compiler" "${flags[@]}" benchmarks/vm_workload.cpp \
     src/vm/vm.cpp src/data/*.cpp src/decoder/*.cpp src/instructions/*.cpp \
-    src/instructions/handlers/*.cpp src/instructions/handlers/math/*.cpp \
+    src/instructions/handlers/*.cpp src/instructions/handlers/op/*.cpp \
     src/hosts/desktop/desktop_host.cpp -o "$build_dir/vm-workload-new"
 
 for version in legacy new; do

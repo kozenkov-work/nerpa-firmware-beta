@@ -1,6 +1,5 @@
 #include "desktop_host.h"
 
-#include <cmath>
 #include <iostream>
 #include <thread>
 
@@ -34,8 +33,8 @@ int DesktopHost::digitalRead(int pin) {
     return 0;
 }
 
-int DesktopHost::analogWrite(int pin, double value) {
-    if (!std::isfinite(value) || value < 0.0 || value > 1.0) {
+int DesktopHost::analogWrite(int pin, int value) {
+    if (!validAnalog(value)) {
         std::cout << "analogWrite(pin=" << pin << ", value=" << value
                   << ") -> -1 (value out of range)\n";
         return -1;
@@ -44,9 +43,9 @@ int DesktopHost::analogWrite(int pin, double value) {
     return 0;
 }
 
-double DesktopHost::analogRead(int pin) {
+int DesktopHost::analogRead(int pin) {
     std::cout << "analogRead(pin=" << pin << ") -> 0\n";
-    return 0.0;
+    return 0;
 }
 
 int DesktopHost::timeDelay(double milliseconds) {

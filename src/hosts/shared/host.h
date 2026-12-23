@@ -21,18 +21,19 @@ enum class HostFunction : std::int32_t {
     I2cReadAvailable = 0x0C,
 };
 
-class Host {
+template<typename Analog>
+class BasicHost {
 
 public:
 
-    virtual ~Host() = default;
+    virtual ~BasicHost() = default;
     virtual void startProgram() {}
     virtual void debugPrint(const std::string& text) = 0;
     virtual int pinMode(int pin, int mode) = 0;
     virtual int digitalWrite(int pin, int value) = 0;
     virtual int digitalRead(int pin) = 0;
-    virtual int analogWrite(int pin, double value) = 0;
-    virtual double analogRead(int pin) = 0;
+    virtual int analogWrite(int pin, Analog value) = 0;
+    virtual Analog analogRead(int pin) = 0;
     virtual int timeDelay(double milliseconds) = 0;
     virtual double timeMillis() = 0;
     virtual void i2cBeginTransmission(int) { throw std::runtime_error("I2C unavailable on this host"); }
@@ -42,4 +43,12 @@ public:
     virtual std::string i2cReadAvailable() { throw std::runtime_error("I2C unavailable on this host"); }
     virtual bool shouldStop() { return false; }
 
+};
+
+class Host : public BasicHost<int> {
+public:
+    static constexpr int AnalogMax = 4095;
+    static constexpr bool validAnalog(int value) {
+        return value >= 0 && value <= AnalogMax;
+    }
 };

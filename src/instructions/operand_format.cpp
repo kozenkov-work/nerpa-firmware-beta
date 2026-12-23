@@ -4,31 +4,31 @@
 
 namespace instructions {
 
-OperandFormat operandFormat(Opcode opcode) {
-    switch (opcode) {
-        case Opcode::Const:
+OperandFormat operandFormat(InstructionCode code) {
+    switch (code) {
+        case InstructionCode::Const:
             return {OperandKind::Constant, std::nullopt};
-        case Opcode::Math:
-            return {OperandKind::MathId, 2};
-        case Opcode::Get:
-        case Opcode::Set:
+        case InstructionCode::Op:
+            return {OperandKind::OperationId, 2};
+        case InstructionCode::Get:
+        case InstructionCode::Set:
             return {OperandKind::VariableId, std::nullopt};
-        case Opcode::Jmp:
-        case Opcode::Jmpf:
-        case Opcode::Call:
+        case InstructionCode::Jmp:
+        case InstructionCode::Jmpf:
+        case InstructionCode::Call:
             return {OperandKind::Address, std::nullopt};
-        case Opcode::Host:
+        case InstructionCode::Host:
             return {OperandKind::HostId, 2};
-        case Opcode::Pop:
-        case Opcode::Dup:
-        case Opcode::Eq:
-        case Opcode::Lt:
-        case Opcode::Gt:
-        case Opcode::Ret:
+        case InstructionCode::Pop:
+        case InstructionCode::Dup:
+        case InstructionCode::Eq:
+        case InstructionCode::Lt:
+        case InstructionCode::Gt:
+        case InstructionCode::Ret:
             return {OperandKind::None, 0};
     }
 
-    throw std::invalid_argument("Unknown opcode");
+    throw std::invalid_argument("Unknown instruction code");
 }
 
 } // namespace instructions

@@ -1,13 +1,13 @@
-#include "instructions/handlers/math/math.h"
+#include "instructions/handlers/op/op.h"
 
 #include <limits>
 
-namespace instructions::math {
+namespace instructions::op {
 namespace {
 
 Int checked(std::int64_t value) {
     if (value < std::numeric_limits<Int>::min() || value > std::numeric_limits<Int>::max()) {
-        throw std::overflow_error("MATH: int overflow");
+        throw std::overflow_error("OP: int overflow");
     }
     return static_cast<Int>(value);
 }
@@ -24,14 +24,14 @@ Value runInt(DataStack& stack, Operation operation) {
             return binary<Int>(stack, [](std::int64_t a, Int b) { return checked(a * b); });
         case Operation::Divide:
             return binary<Int>(stack, [](std::int64_t a, Int b) {
-                if (b == 0) throw std::runtime_error("MATH: division by zero");
+                if (b == 0) throw std::runtime_error("OP: division by zero");
                 return checked(a / b);
             });
         case Operation::Negate:
             return unary<Int>(stack, [](std::int64_t a) { return checked(-a); });
         case Operation::Remainder:
             return binary<Int>(stack, [](std::int64_t a, Int b) {
-                if (b == 0) throw std::runtime_error("MATH: remainder by zero");
+                if (b == 0) throw std::runtime_error("OP: remainder by zero");
                 return static_cast<Int>(a % b);
             });
         case Operation::ToFloat:
@@ -41,8 +41,8 @@ Value runInt(DataStack& stack, Operation operation) {
         case Operation::ToStr:
             return unary<Int>(stack, formatNumber<Int>);
         default:
-            throw std::runtime_error("MATH: unsupported int operation");
+            throw std::runtime_error("OP: unsupported int operation");
     }
 }
 
-} // namespace instructions::math
+} // namespace instructions::op

@@ -1,7 +1,9 @@
 #include "App.h"
+#include "Esp32Host.h"
 
 #include <cstdio>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 
 #include "freertos/FreeRTOS.h"
@@ -14,8 +16,6 @@ constexpr int MAX_LINES = 3;
 constexpr std::size_t MAX_CONSOLE_LINES = 15;
 }
 
-App::App() : host_(this, printFromHost, stopFromInput) {}
-
 bool App::setup() {
     std::printf("Nerpa: device starting\n");
     const bool buttonsReady = buttons_.begin();
@@ -26,13 +26,13 @@ bool App::setup() {
         std::printf("Display initialization failed\n");
         return false;
     }
-    std::printf("Display configured: SSD1306 128x64, I2C 0x3C, SDA=21 SCL=22\n");
+    std::printf("Display configured: SSD1306 128x64, I2C 0x3C\n");
 
     display_.showMessage("Монтирование SD...");
     const unsigned long stackFreeWords = uxTaskGetStackHighWaterMark(nullptr);
     std::printf("Stage: first frame completed; stack high-water mark %lu words (%lu bytes)\n",
                 stackFreeWords, stackFreeWords * sizeof(StackType_t));
-    std::printf("Mounting SD card: CS=5 MOSI=23 MISO=19 SCK=18\n");
+    std::printf("Mounting SD card\n");
     if (!storage_.mount()) {
         display_.showMessage("Ошибка SD-карты!");
         vTaskDelay(pdMS_TO_TICKS(2000));
@@ -114,13 +114,15 @@ void App::runProgram(const std::string& fileName) {
         const std::string path = storage_.programPath(fileName);
         std::printf("Preparing program %s\n", path.c_str());
         decoder::FileByteSource source(path);
-        nerpa::VM vm;
-        vm.prepare(source);
+        // The VM owns both fixed stacks. Keep them off the 8 KiB app task stack.
+        auto vm = std::make_unique<nerpa::VM>();
+        vm->prepare(source);
         std::printf("Program prepared\n");
         printToConsole("Исполнение...");
         updateScreen();
 
-        while (vm.step(host_) == nerpa::StepResult::Continue) {}
+        Esp32Host host(this, printFromHost, stopFromInput);
+        while (vm->step(host) == nerpa::StepResult::Continue) {}
         if (programStoppedByReset_) {
             std::printf("Program stopped by RESET: %s\n", fileName.c_str());
             printToConsole("Программа остановлена");

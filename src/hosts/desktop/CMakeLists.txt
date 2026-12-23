@@ -27,6 +27,10 @@ else()
 endif()
 
 if(BUILD_TESTING)
+    add_executable(gpio_tests "${vm_dir}/../tests/gpio_tests.cpp" desktop_host.cpp ${nerpa_vm_sources})
+    target_include_directories(gpio_tests PRIVATE "${vm_dir}")
+    add_test(NAME gpio_tests COMMAND gpio_tests)
+
     add_executable(array_tests "${vm_dir}/../tests/array_tests.cpp" desktop_host.cpp ${nerpa_vm_sources})
     target_include_directories(array_tests PRIVATE "${vm_dir}")
     add_test(NAME array_tests COMMAND array_tests)

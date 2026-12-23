@@ -33,6 +33,7 @@ int WebHost::digitalWrite(int pin, int value) {
 }
 
 int WebHost::digitalRead(int pin) {
+    if (pin < 0) return -1;
     const auto found = pins_.find(pin);
     const int current = found == pins_.end() ? 0 : found->second.digital;
     const int value = readPin_(pin, false, current) != 0.0;
@@ -40,18 +41,19 @@ int WebHost::digitalRead(int pin) {
     return value;
 }
 
-int WebHost::analogWrite(int pin, double value) {
-    if (pin < 0 || !std::isfinite(value) || value < 0.0 || value > 1.0) return -1;
+int WebHost::analogWrite(int pin, int value) {
+    if (pin < 0 || !validAnalog(value)) return -1;
     pins_[pin].analog = value;
     debugPrint("Аналоговая запись в GPIO " + std::to_string(pin) + " → " + std::to_string(value));
     return 0;
 }
 
-double WebHost::analogRead(int pin) {
-    if (pin < 0) return -1.0;
+int WebHost::analogRead(int pin) {
+    if (pin < 0) return -1;
     const auto found = pins_.find(pin);
     const double current = found == pins_.end() ? 0.0 : found->second.analog;
     const double value = readPin_(pin, true, current);
+    if (!(value >= 0 && value <= AnalogMax && std::trunc(value) == value)) return -1;
     debugPrint("Аналоговое чтение GPIO " + std::to_string(pin) + " → " + std::to_string(value));
     return value;
 }

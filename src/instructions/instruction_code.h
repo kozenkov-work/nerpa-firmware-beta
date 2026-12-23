@@ -4,11 +4,11 @@
 
 namespace instructions {
 
-enum class Opcode : std::uint8_t {
+enum class InstructionCode : std::uint8_t {
     Const = 0x00,
     Pop = 0x01,
     Dup = 0x02,
-    Math = 0x03,
+    Op = 0x03,
     Get = 0x04,
     Set = 0x05,
     Eq = 0x0B,

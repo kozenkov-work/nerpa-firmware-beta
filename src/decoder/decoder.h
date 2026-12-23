@@ -2,7 +2,7 @@
 
 #include "decoder/byte_source.h"
 #include "data/types/value_type.h"
-#include "instructions/opcode.h"
+#include "instructions/instruction_code.h"
 
 #include <cstdint>
 #include <optional>
@@ -45,13 +45,13 @@ using StringIndex = std::unordered_map<StringId, ByteSource::Offset>;
 using LineIndex = std::unordered_map<LineNumber, ByteSource::Offset>;
 
 using Constant = std::variant<std::monostate, std::int32_t, float, bool, StringId, ValueType>;
-// Single numeric operands are interpreted according to operandFormat(opcode).
+// Single numeric operands are interpreted according to operandFormat(code).
 using LineOperand = std::variant<std::monostate, Constant,
                                  std::uint16_t, LineNumber>;
 
 struct DecodedLine {
     LineNumber number;
-    instructions::Opcode opcode;
+    instructions::InstructionCode code;
     LineOperand operand;
     ByteSource::Offset nextOffset;
 };

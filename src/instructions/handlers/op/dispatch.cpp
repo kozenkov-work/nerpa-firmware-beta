@@ -1,13 +1,13 @@
 #include "instructions/instructions.h"
-#include "instructions/handlers/math/math.h"
+#include "instructions/handlers/op/op.h"
 
 #include <limits>
 
 namespace instructions {
 namespace {
 
-void runArray(DataStack& stack, math::Operation operation) {
-    using math::Operation;
+void runArray(DataStack& stack, op::Operation operation) {
+    using op::Operation;
     if (operation == Operation::ArrayLen) {
         const auto array = stack.pop();
         stack.push(Value{static_cast<Int>(array.get<Array>().len)});
@@ -39,15 +39,15 @@ void runArray(DataStack& stack, math::Operation operation) {
 
 } // namespace
 
-void calculate(DataStack& stack, MathOperand operand) {
+void executeOperation(DataStack& stack, OperationOperand operand) {
     const auto type = static_cast<ValueType>(operand.id >> 8);
-    const auto operation = static_cast<math::Operation>(operand.id & 0xFF);
+    const auto operation = static_cast<op::Operation>(operand.id & 0xFF);
 
-    if (operation == math::Operation::ToNone &&
+    if (operation == op::Operation::ToNone &&
         (type == ValueType::Int || type == ValueType::Float ||
          type == ValueType::Bool || type == ValueType::Str)) {
         if (stack.pop().type() != type) {
-            throw std::runtime_error("MATH: operand type mismatch");
+            throw std::runtime_error("OP: operand type mismatch");
         }
         stack.push(Value{});
         return;
@@ -55,11 +55,11 @@ void calculate(DataStack& stack, MathOperand operand) {
 
     switch (type) {
         case ValueType::Array: runArray(stack, operation); return;
-        case ValueType::Int: stack.push(math::runInt(stack, operation)); return;
-        case ValueType::Float: stack.push(math::runFloat(stack, operation)); return;
-        case ValueType::Bool: stack.push(math::runBool(stack, operation)); return;
-        case ValueType::Str: stack.push(math::runStr(stack, operation)); return;
-        default: throw std::runtime_error("MATH: unsupported operand type");
+        case ValueType::Int: stack.push(op::runInt(stack, operation)); return;
+        case ValueType::Float: stack.push(op::runFloat(stack, operation)); return;
+        case ValueType::Bool: stack.push(op::runBool(stack, operation)); return;
+        case ValueType::Str: stack.push(op::runStr(stack, operation)); return;
+        default: throw std::runtime_error("OP: unsupported operand type");
     }
 }
 

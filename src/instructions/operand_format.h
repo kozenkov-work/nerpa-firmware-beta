@@ -1,6 +1,6 @@
 #pragma once
 
-#include "instructions/opcode.h"
+#include "instructions/instruction_code.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,7 @@ namespace instructions {
 enum class OperandKind : std::uint8_t {
     None,
     Constant,
-    MathId,
+    OperationId,
     VariableId,
     Address,
     HostId,
@@ -19,10 +19,10 @@ enum class OperandKind : std::uint8_t {
 
 struct OperandFormat {
     OperandKind kind;
-    // Total operand width when fixed by the binary format, excluding the opcode.
+    // Total operand width when fixed by the binary format, excluding the instruction code.
     std::optional<std::size_t> fixedBytes;
 };
 
-OperandFormat operandFormat(Opcode opcode);
+OperandFormat operandFormat(InstructionCode code);
 
 } // namespace instructions

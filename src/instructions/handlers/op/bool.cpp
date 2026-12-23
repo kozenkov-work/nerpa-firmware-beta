@@ -1,6 +1,6 @@
-#include "instructions/handlers/math/math.h"
+#include "instructions/handlers/op/op.h"
 
-namespace instructions::math {
+namespace instructions::op {
 
 Value runBool(DataStack& stack, Operation operation) {
     switch (operation) {
@@ -19,8 +19,8 @@ Value runBool(DataStack& stack, Operation operation) {
                 return Value::fromString(a ? Str{"true", 4} : Str{"false", 5});
             });
         default:
-            throw std::runtime_error("MATH: unsupported bool operation");
+            throw std::runtime_error("OP: unsupported bool operation");
     }
 }
 
-} // namespace instructions::math
+} // namespace instructions::op

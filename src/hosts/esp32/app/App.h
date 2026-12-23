@@ -5,12 +5,10 @@
 
 #include "Buttons.h"
 #include "Display.h"
-#include "Esp32Host.h"
 #include "ProgramStorage.h"
 
 class App {
 public:
-    App();
 
     bool setup();
     void loop();
@@ -33,7 +31,6 @@ private:
     Display display_;
     Buttons buttons_;
     ProgramStorage storage_;
-    Esp32Host host_;
 
     State state_ = State::Start;
     int startMenuIndex_ = 0;

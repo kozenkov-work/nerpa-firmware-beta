@@ -10,7 +10,7 @@
 
 namespace {
 
-class TestHost final : public Host {
+class TestHost final : public LegacyHost {
 public:
     void debugPrint(const std::string& text) override { output.push_back(text); }
     int pinMode(int pin, int mode) override {

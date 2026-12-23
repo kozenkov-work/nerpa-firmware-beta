@@ -17,7 +17,19 @@ using MeasuredVM = nerpa::VM;
 
 namespace {
 
+#ifdef NERPA_BENCH_LEGACY
+class BenchmarkHost : public LegacyHost {
+public:
+    int pinMode(int, int) override { return -1; }
+    int digitalWrite(int, int) override { return -1; }
+    int digitalRead(int) override { return -1; }
+    int analogWrite(int, double) override { return -1; }
+    double analogRead(int) override { return -1; }
+    int timeDelay(double) override { return -1; }
+    double timeMillis() override { return -1; }
+#else
 class BenchmarkHost : public DesktopHost {
+#endif
 public:
     void debugPrint(const std::string& value) override {
         if (value != "ok") throw std::runtime_error("Incorrect workload result");

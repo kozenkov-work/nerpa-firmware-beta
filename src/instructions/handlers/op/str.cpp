@@ -1,20 +1,20 @@
-#include "instructions/handlers/math/math.h"
+#include "instructions/handlers/op/op.h"
 
 #include <cmath>
 #include <string>
 #include <string_view>
 
-namespace instructions::math {
+namespace instructions::op {
 namespace {
 
 template <class T>
 T parseNumber(Str text) {
-    if (text.len == 0) throw std::runtime_error("MATH: empty numeric string");
+    if (text.len == 0) throw std::runtime_error("OP: empty numeric string");
     const auto* end = text.data + text.len;
     T value{};
     const auto [next, error] = std::from_chars(text.data, end, value);
     if (error != std::errc{} || next != end) {
-        throw std::runtime_error("MATH: invalid numeric string");
+        throw std::runtime_error("OP: invalid numeric string");
     }
     return value;
 }
@@ -35,7 +35,7 @@ Value runStr(DataStack& stack, Operation operation) {
         case Operation::ToFloat:
             return unary<Str>(stack, [](Str text) {
                 const auto value = parseNumber<Float>(text);
-                if (!std::isfinite(value)) throw std::runtime_error("MATH: float must be finite");
+                if (!std::isfinite(value)) throw std::runtime_error("OP: float must be finite");
                 return value;
             });
         case Operation::ToBool:
@@ -43,11 +43,11 @@ Value runStr(DataStack& stack, Operation operation) {
                 const auto word = text.len ? std::string_view{text.data, text.len} : std::string_view{};
                 if (word == "true") return true;
                 if (word == "false") return false;
-                throw std::runtime_error("MATH: expected true or false");
+                throw std::runtime_error("OP: expected true or false");
             });
         default:
-            throw std::runtime_error("MATH: unsupported str operation");
+            throw std::runtime_error("OP: unsupported str operation");
     }
 }
 
-} // namespace instructions::math
+} // namespace instructions::op

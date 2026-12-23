@@ -8,12 +8,14 @@
 #include "program.h"
 #include "hosts/shared/host.h"
 
+using LegacyHost = BasicHost<double>;
+
 class VM {
 public:
-    void run(const Program& program, Host* host);
+    void run(const Program& program, LegacyHost* host);
     void load_program(Program program);
     // Executes one instruction unless stopped. Returns whether another step is possible.
-    bool run_next_instruction(Host* host);
+    bool run_next_instruction(LegacyHost* host);
 
 private:
     struct Execution {

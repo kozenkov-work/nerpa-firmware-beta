@@ -23,8 +23,8 @@ def program(legacy: bool) -> str:
     def string(id_):
         emit("CONST", "2" if legacy else "0x03", str(id_) if legacy else f"0x{id_:X}")
 
-    def math(id_):
-        emit("MATH", str(id_) if legacy else f"0x{id_:04X}")
+    def operation(id_):
+        emit("MATH" if legacy else "OP", str(id_) if legacy else f"0x{id_:04X}")
 
     def call_and_discard(name):
         emit("CALL", name)
@@ -79,7 +79,7 @@ def program(legacy: bool) -> str:
     label("accumulate")
     emit("GET", 1)
     emit("CALL", "square")
-    math(0)
+    operation(0)
     emit("SET", 1)
     none()
     emit("RET")
@@ -87,13 +87,13 @@ def program(legacy: bool) -> str:
     label("square")
     emit("GET", 0)
     emit("DUP")
-    math(2)
+    operation(2)
     emit("RET")
 
     label("advance")
     emit("GET", 0)
     number(1)
-    math(0)
+    operation(0)
     emit("SET", 0)
     none()
     emit("RET")

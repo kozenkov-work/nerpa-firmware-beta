@@ -1,4 +1,4 @@
-set(vm_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+set(vm_dir "${CMAKE_CURRENT_LIST_DIR}/../../..")
 include("${vm_dir}/vm/sources.cmake")
 
 idf_component_register(
@@ -9,6 +9,9 @@ idf_component_register(
         "../input/Buttons.cpp"
         "../storage/ProgramStorage.cpp"
         "../host/Esp32Host.cpp"
+        "../gpio/Controller.cpp"
+        "../gpio/Adc.cpp"
+        "../gpio/Pwm.cpp"
         ${nerpa_vm_sources}
     INCLUDE_DIRS
         "."

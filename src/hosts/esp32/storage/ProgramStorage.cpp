@@ -1,4 +1,5 @@
 #include "ProgramStorage.h"
+#include "hosts/esp32/boards/Board.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -14,10 +15,6 @@
 #include "esp_vfs_fat.h"
 
 namespace {
-constexpr gpio_num_t SD_CS = GPIO_NUM_5;
-constexpr gpio_num_t SD_MOSI = GPIO_NUM_23;
-constexpr gpio_num_t SD_MISO = GPIO_NUM_19;
-constexpr gpio_num_t SD_CLK = GPIO_NUM_18;
 constexpr const char* MOUNT_POINT = "/sdcard";
 }
 
@@ -27,9 +24,9 @@ bool ProgramStorage::mount() {
     sdmmc_host_t sdHost = SDSPI_HOST_DEFAULT();
     sdHost.max_freq_khz = 400;
     spi_bus_config_t busConfig{};
-    busConfig.mosi_io_num = SD_MOSI;
-    busConfig.miso_io_num = SD_MISO;
-    busConfig.sclk_io_num = SD_CLK;
+    busConfig.mosi_io_num = nerpa::board::mosi;
+    busConfig.miso_io_num = nerpa::board::miso;
+    busConfig.sclk_io_num = nerpa::board::clk;
     busConfig.quadwp_io_num = -1;
     busConfig.quadhd_io_num = -1;
     busConfig.max_transfer_sz = 4000;
@@ -42,7 +39,7 @@ bool ProgramStorage::mount() {
     }
 
     sdspi_device_config_t slotConfig = SDSPI_DEVICE_CONFIG_DEFAULT();
-    slotConfig.gpio_cs = SD_CS;
+    slotConfig.gpio_cs = nerpa::board::sdCs;
     slotConfig.host_id = spiHost;
 
     esp_vfs_fat_sdmmc_mount_config_t mountConfig{};

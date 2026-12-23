@@ -1,4 +1,5 @@
 #include "Display.h"
+#include "hosts/esp32/boards/Board.h"
 
 #include <cstdio>
 #include <cstring>
@@ -8,8 +9,6 @@
 #include "freertos/task.h"
 
 namespace {
-constexpr gpio_num_t DISPLAY_SDA = GPIO_NUM_21;
-constexpr gpio_num_t DISPLAY_SCL = GPIO_NUM_22;
 constexpr uint8_t DISPLAY_ADDRESS = 0x3C;
 constexpr int MAX_LINES = 3;
 constexpr int LINE_HEIGHT = 15;
@@ -127,8 +126,8 @@ bool Display::begin() {
     i2c_master_bus_config_t busConfig{};
     busConfig.clk_source = I2C_CLK_SRC_DEFAULT;
     busConfig.i2c_port = I2C_NUM_0;
-    busConfig.scl_io_num = DISPLAY_SCL;
-    busConfig.sda_io_num = DISPLAY_SDA;
+    busConfig.scl_io_num = nerpa::board::scl;
+    busConfig.sda_io_num = nerpa::board::sda;
     busConfig.glitch_ignore_cnt = 7;
     busConfig.flags.enable_internal_pullup = true;
 

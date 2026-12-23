@@ -44,7 +44,7 @@ Nerpa/
         └── shared/        # Host interface and shared adapters
 ```
 
-The Web entry point and the legacy VM tests use `src/legacy/`. The Desktop and ESP32 entry points use the shared VM in `src/vm/`.
+Only the legacy VM tests use `src/legacy/`. The Web, Desktop and ESP32 entry points use the shared VM in `src/vm/`.
 
 ## 3. Shared VM core (`src/`)
 
@@ -170,11 +170,12 @@ Do not enable automatic formatting on mount failure unless the user explicitly r
 `Esp32Host` derives from the shared `Host` interface (`src/hosts/shared/host.h`).
 
 - `debugPrint()` writes text to UART using `printf` and forwards it through a callback to `App` (console line + screen redraw).
-- `pinMode()` maps VM mode values (0=input, 1=output, 2=input+pullup, 3=input+pulldown) to ESP-IDF GPIO configuration. Unknown modes return -1. See `vm-contract.md`.
-- `digitalWrite()` controls a GPIO output level.
-- `digitalRead()` reads a GPIO level.
-- `analogWrite()` validates a 0–1 value and drives LEDC PWM at 5 kHz with 8-bit resolution. One timer is initialized lazily; GPIOs are assigned to eight channels by `pin % 8`, and a collision between different GPIOs is reported as an error.
-- `analogRead()` uses the ESP-IDF ADC oneshot API on ADC1/ADC2, 12-bit resolution and 12 dB attenuation. Raw values are normalized to 0–1 without voltage calibration; initialization and read failures are logged and reported to the VM.
+- `boards/Board.h` maps user ports and system pins. The hardware tables above describe Classic. Classic keeps physical numbering and excludes flash, console UART, SD, OLED and Reset. The four menu buttons support digital reads and pull-up input mode.
+- S3 layout-v2 maps ports 1–13 to GPIO 1, 2, 4–10, 15, 16, 19, 20 in order. The last two share native USB. Right selects and Left goes back. The S3 build uses UART for the console.
+- Each program owns a fresh `gpio::Controller`. It restores used pins to inputs on exit. Modes 0–3 select input, output, pull-up input and pull-down input.
+- The streaming VM uses the [GPIO draft](gpio-contract-draft.md). Analog values are integers from 0 to 4095. Legacy tests retain the old floating-point interface.
+- `gpio/Adc.cpp` uses ADC oneshot with 12-bit resolution and 12 dB attenuation. Consecutive reads reuse the configured channel. Returning from digital I/O restores analog routing.
+- `gpio/Pwm.cpp` uses 5 kHz, 12-bit LEDC and one timer per active group. `gpio/Channels.h` shares a channel across equal duties. Classic supports 16 distinct intermediate values and S3 supports 8. Both endpoints use GPIO. Exhaustion stops the program with an error.
 - `timeDelay()` blocks the current FreeRTOS task for the requested millisecond interval; `timeMillis()` uses `esp_timer_get_time()` relative to the `startProgram()` timestamp captured when the prepared VM starts stepping.
 - `shouldStop()` calls back into `App` and reports a debounced RESET press.
 
@@ -242,7 +243,7 @@ Treat these as the current expected wiring, not as permission to change it.
 
 **Desktop:** root `CMakeLists.txt`, C++17, `nerpa` executable plus a `vm_tests` CTest target when `BUILD_TESTING` is enabled (the CMake default). Build and test with `cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure`. Warnings: `-Wall -Wextra -pedantic` (GCC/Clang) or `/W4` (MSVC).
 
-**ESP32:** `src/hosts/esp32/` is an ESP-IDF project (`IDF_TARGET=esp32`), application component set to C++17. The user develops on Omarchy (Arch-based Linux) with ESP-IDF 6.1 invoked through the local `esp32.sh` wrapper. Inspect the wrapper before suggesting build commands.
+**ESP32:** `src/hosts/esp32/` is an ESP-IDF project (`esp32` by default, also `esp32s3`), application component set to C++17. The user develops on Omarchy (Arch-based Linux) with ESP-IDF 6.1 invoked through the local `esp32.sh` wrapper. Inspect the wrapper before suggesting build commands.
 
 The firmware component declares dependencies on: `u8g2`, `fatfs`, `sdmmc`, `esp_driver_gpio`, `esp_driver_i2c`, `esp_driver_spi`, `esp_driver_ledc`, `esp_adc`, `esp_timer`.
 
