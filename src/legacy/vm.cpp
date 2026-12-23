@@ -1,4 +1,5 @@
 #include "vm.h"
+#include "instructions/handlers/host/function.h"
 
 #include <cstdint>
 #include <cmath>
@@ -149,6 +150,10 @@ bool VM::run_next_instruction(LegacyHost* host) {
         case OpCode::HOST: {
             if (host == nullptr) throw std::runtime_error("HOST: host pointer is null");
 
+            using HostFunction = instructions::host::Function;
+            if (instruction.arg1 < 0 || instruction.arg1 > UINT16_MAX) {
+                throw std::runtime_error("HOST: unknown function ID");
+            }
             switch (static_cast<HostFunction>(instruction.arg1)) {
                 case HostFunction::DebugPrint:
                     host->debugPrint(stack_.pop().getString());
