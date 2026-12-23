@@ -173,7 +173,7 @@ Do not enable automatic formatting on mount failure unless the user explicitly r
 - `boards/Board.h` maps user ports and system pins. The hardware tables above describe Classic. Classic keeps physical numbering and excludes flash, console UART, SD, OLED and Reset. The four menu buttons support digital reads and pull-up input mode.
 - S3 layout-v2 maps ports 1–13 to GPIO 1, 2, 4–10, 15, 16, 19, 20 in order. The last two share native USB. Right selects and Left goes back. The S3 build uses UART for the console.
 - Each program owns a fresh `gpio::Controller`. It restores used pins to inputs on exit. Modes 0–3 select input, output, pull-up input and pull-down input.
-- The streaming VM uses the [GPIO draft](gpio-contract-draft.md). Analog values are integers from 0 to 4095. Legacy tests retain the old floating-point interface.
+- The streaming VM uses the [GPIO contract](../vm-contract.md#работа-с-пинами). Analog values are integers from 0 to 4095. Legacy tests retain the old floating-point interface.
 - `gpio/Adc.cpp` uses ADC oneshot with 12-bit resolution and 12 dB attenuation. Consecutive reads reuse the configured channel. Returning from digital I/O restores analog routing.
 - `gpio/Pwm.cpp` uses 5 kHz, 12-bit LEDC and one timer per active group. `gpio/Channels.h` shares a channel across equal duties. Classic supports 16 distinct intermediate values and S3 supports 8. Both endpoints use GPIO. Exhaustion stops the program with an error.
 - `timeDelay()` blocks the current FreeRTOS task for the requested millisecond interval; `timeMillis()` uses `esp_timer_get_time()` relative to the `startProgram()` timestamp captured when the prepared VM starts stepping.
