@@ -28,6 +28,12 @@ public:
         return value;
     }
 
+    // Borrow the top count values in push order until the next stack mutation.
+    const T* topRange(std::size_t count) const {
+        if (count > depth_) throw std::underflow_error("Too few stack values");
+        return slots_.data() + (depth_ - count);
+    }
+
     void clear() noexcept {
         while (depth_ > 0) slots_[--depth_] = T{};
     }

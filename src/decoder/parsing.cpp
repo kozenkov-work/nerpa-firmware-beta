@@ -63,17 +63,8 @@ std::string_view takeToken(std::string_view& text) {
 }
 
 ValueType valueType(std::string_view text) {
-    const auto tag = hex<std::uint8_t>(text, 2);
-    switch (static_cast<ValueType>(tag)) {
-        case ValueType::Int:
-        case ValueType::Float:
-        case ValueType::Bool:
-        case ValueType::Str:
-        case ValueType::None:
-            return static_cast<ValueType>(tag);
-        case ValueType::Array:
-            break;
-    }
+    const auto tag = hex<std::uint16_t>(text, text.size() == 4 ? 2 : 4);
+    if (tag <= 5 || tag >= 0x1000) return static_cast<ValueType>(tag);
     throw std::runtime_error("Unknown type in text program: " + std::string(text));
 }
 

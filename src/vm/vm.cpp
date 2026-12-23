@@ -16,7 +16,14 @@ decoder::ByteSource::Offset lineOffset(const decoder::LineIndex& lines,
     return line->second;
 }
 
-Value defaultValue(ValueType type) {
+ArrayType arrayType(const decoder::TypeTable& types, ValueType id) {
+    const auto it = types.find(id);
+    if (it == types.end()) throw std::runtime_error("Unknown array type ID");
+    return {id, it->second};
+}
+
+Value defaultValue(ValueType type, const decoder::TypeTable& types) {
+    if (type > ValueType::Array) return Value::emptyArray(arrayType(types, type));
     switch (type) {
         case ValueType::Int: return Value{Int{0}};
         case ValueType::Float: return Value{Float{0}};
@@ -34,10 +41,11 @@ void VM::prepare(decoder::ByteSource& source) {
     const auto sections = decoder::scanSections(source);
     const auto config = decoder::decodeConfig(source, sections.config);
     instructions::Variables variables;
+    auto definitions = decoder::decodeTypes(source, sections.types);
     const auto types = decoder::decodeVariables(source, sections.variables);
     variables.reserve(types.size());
     for (const auto& [id, type] : types) {
-        variables.emplace(id, defaultValue(type));
+        variables.emplace(id, defaultValue(type, definitions));
     }
     auto strings = decoder::indexStrings(source, sections.strings);
     auto lines = decoder::indexText(source, sections.text);
@@ -46,6 +54,7 @@ void VM::prepare(decoder::ByteSource& source) {
 
     source_ = &source;
     sections_ = sections;
+    types_ = std::move(definitions);
     strings_ = std::move(strings);
     lines_ = std::move(lines);
     variables_ = std::move(variables);
@@ -96,6 +105,8 @@ void VM::executeNext(Host& host) {
                     }
                     text = decoder::decodeString(*source_, sections_.strings, entry->second);
                     return Str{text.data(), text.size()};
+                } else if constexpr (std::is_same_v<decltype(value), ValueType>) {
+                    return arrayType(types_, value);
                 } else {
                     return value;
                 }
@@ -118,7 +129,7 @@ void VM::executeNext(Host& host) {
             operand = instructions::VariableOperand{std::get<decoder::VariableId>(line->operand)};
             break;
         case Opcode::Host:
-            operand = instructions::HostOperand{std::get<std::uint8_t>(line->operand)};
+            operand = instructions::HostOperand{std::get<std::uint16_t>(line->operand)};
             break;
         case Opcode::Math:
             operand = instructions::MathOperand{std::get<std::uint16_t>(line->operand)};

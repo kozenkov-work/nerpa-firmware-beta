@@ -23,6 +23,10 @@ enum class Operation : std::uint8_t {
     ToBool = 0x0B,
     ToStr = 0x0C,
     ToNone = 0x0D,
+    ArrayGet = 0x0E,
+    ArraySet = 0x0F,
+    ArrayAppend = 0x10,
+    ArrayLen = 0x11,
 };
 
 Value runInt(DataStack& stack, Operation operation);

@@ -12,7 +12,7 @@ void get(DataStack& data, const Variables& variables, VariableOperand operand) {
 void set(DataStack& data, Variables& variables, VariableOperand operand) {
     auto& variable = variables.at(operand.id);
     auto value = data.pop();
-    if (value.type() != variable.type()) {
+    if (value.typeId() != variable.typeId()) {
         throw std::runtime_error("SET: variable type mismatch");
     }
     variable = std::move(value);

@@ -99,7 +99,10 @@ def program(legacy: bool) -> str:
     emit("RET")
 
     variable_type = "0" if legacy else "0x00"
-    rows = ["*config", f"1:{labels['loop']}", "*variables"]
+    rows = ["*config", f"1:{labels['loop']}"]
+    if not legacy:
+        rows.append("*types")
+    rows.append("*variables")
     rows.extend(f"{i}:{variable_type}" for i in range(3))
     rows.extend([
         "*strings",

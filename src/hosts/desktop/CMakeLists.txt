@@ -27,6 +27,10 @@ else()
 endif()
 
 if(BUILD_TESTING)
+    add_executable(array_tests "${vm_dir}/../tests/array_tests.cpp" desktop_host.cpp ${nerpa_vm_sources})
+    target_include_directories(array_tests PRIVATE "${vm_dir}")
+    add_test(NAME array_tests COMMAND array_tests)
+
     add_executable(vm_tests
         "${vm_dir}/../tests/vm_tests.cpp"
         "${vm_dir}/legacy/stack.cpp"

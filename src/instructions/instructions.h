@@ -14,7 +14,7 @@ class Host;
 namespace instructions {
 
 // Decoded CONST operands. The caller resolves a string ID to its bytes.
-using ConstOperand = std::variant<std::monostate, Int, Float, Bool, Str>;
+using ConstOperand = std::variant<std::monostate, Int, Float, Bool, Str, ArrayType>;
 
 struct Stacks {
     DataStack& data;
@@ -28,7 +28,7 @@ struct CallOperand {
 
 struct JumpOperand { std::uint64_t targetIp; };
 struct VariableOperand { std::uint16_t id; };
-struct HostOperand { std::uint8_t id; };
+struct HostOperand { std::uint16_t id; };
 struct MathOperand { std::uint16_t id; };
 
 using Operand = std::variant<std::monostate, ConstOperand, CallOperand,

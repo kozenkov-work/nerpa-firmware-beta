@@ -5,7 +5,7 @@ Value Value::fromString(Str text) {
 }
 
 Value Value::fromArray(Array items) {
-    return Value(HeapRef(items));
+    return Value(HeapRef(items, {ValueType::Array, ValueType::None}));
 }
 
 ValueType Value::type() const noexcept {

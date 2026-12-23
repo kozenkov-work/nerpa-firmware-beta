@@ -22,11 +22,12 @@ std::string_view string(const Value& value) {
 
 bool equal(const Value& a, const Value& b) {
     if (isNumber(a.type()) && isNumber(b.type())) return number(a) == number(b);
-    if (a.type() != b.type()) return false;
+    if (a.typeId() != b.typeId()) return false;
     switch (a.type()) {
         case ValueType::None: return true;
         case ValueType::Bool: return a.get<Bool>() == b.get<Bool>();
         case ValueType::Str: return string(a) == string(b);
+        case ValueType::Array: return a.get<HeapRef>().sameObject(b.get<HeapRef>());
         default: throw std::runtime_error("EQ: unsupported operand type");
     }
 }

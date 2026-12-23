@@ -25,6 +25,10 @@ public:
         if (object_ && --object_->refs == 0) delete object_;
     }
 
+    bool sameObject(const HeapRef& other) const noexcept {
+        return object_ == other.object_;
+    }
+
     ValueType type() const noexcept {
         return object_ ? object_->type : ValueType::None;
     }
@@ -45,7 +49,9 @@ private:
 
     explicit HeapRef(Object* object) noexcept : object_(object) {}
     explicit HeapRef(Str text);
-    explicit HeapRef(Array items);
+    struct ArrayObject;
+    explicit HeapRef(Array items, ArrayType type);
+    ArrayObject& arrayObject() const;
 
     Str getStr() const;
     Array getArray() const;

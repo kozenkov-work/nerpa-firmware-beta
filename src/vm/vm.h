@@ -24,6 +24,7 @@ private:
 
     decoder::ByteSource* source_ = nullptr;
     decoder::SectionTable sections_{};
+    decoder::TypeTable types_;
     decoder::StringIndex strings_;
     decoder::LineIndex lines_;
     instructions::Variables variables_;

@@ -10,6 +10,8 @@ void pushConst(DataStack& stack, const ConstOperand& operand) {
         using T = decltype(value);
         if constexpr (std::is_same_v<T, Str>) {
             return Value::fromString(value);
+        } else if constexpr (std::is_same_v<T, ArrayType>) {
+            return Value::emptyArray(value);
         } else if constexpr (std::is_same_v<T, std::monostate>) {
             return Value{};
         } else {

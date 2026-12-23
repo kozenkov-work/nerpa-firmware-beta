@@ -30,7 +30,11 @@ Constant constant(ValueType type, std::string_view value) {
         case ValueType::None:
             if (value == "0") return std::monostate{};
             throw std::runtime_error("CONST: none value must be 0");
-        case ValueType::Array: break;
+        case ValueType::Array: {
+            const auto id = parsing::valueType(value);
+            if (id <= ValueType::Array) throw std::runtime_error("CONST: expected array type ID");
+            return id;
+        }
     }
     throw std::runtime_error("CONST: unsupported type");
 }
@@ -50,7 +54,7 @@ LineOperand decodeOperand(Opcode opcode, std::string_view text) {
         case OperandKind::MathId: return parsing::hex<std::uint16_t>(first, 4);
         case OperandKind::VariableId: return parsing::variableId(first);
         case OperandKind::Address: return parsing::integer<LineNumber>(first);
-        case OperandKind::HostId: return parsing::hex<std::uint8_t>(first, 2);
+        case OperandKind::HostId: return parsing::hex<std::uint16_t>(first, first.size() == 4 ? 2 : 4);
     }
     throw std::runtime_error("Unknown operand kind");
 }

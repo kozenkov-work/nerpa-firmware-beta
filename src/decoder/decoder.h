@@ -20,6 +20,7 @@ struct SectionRange {
 
 struct SectionTable {
     SectionRange config;
+    SectionRange types;
     SectionRange variables;
     SectionRange strings;
     SectionRange text;
@@ -38,13 +39,14 @@ struct Config {
     bool useI2c = false;
 };
 
+using TypeTable = std::unordered_map<ValueType, ValueType>;
 using VariableTypes = std::unordered_map<VariableId, ValueType>;
 using StringIndex = std::unordered_map<StringId, ByteSource::Offset>;
 using LineIndex = std::unordered_map<LineNumber, ByteSource::Offset>;
 
-using Constant = std::variant<std::monostate, std::int32_t, float, bool, StringId>;
+using Constant = std::variant<std::monostate, std::int32_t, float, bool, StringId, ValueType>;
 // Single numeric operands are interpreted according to operandFormat(opcode).
-using LineOperand = std::variant<std::monostate, Constant, std::uint8_t,
+using LineOperand = std::variant<std::monostate, Constant,
                                  std::uint16_t, LineNumber>;
 
 struct DecodedLine {
@@ -55,6 +57,7 @@ struct DecodedLine {
 };
 
 Config decodeConfig(ByteSource& source, SectionRange range);
+TypeTable decodeTypes(ByteSource& source, SectionRange range);
 VariableTypes decodeVariables(ByteSource& source, SectionRange range);
 StringIndex indexStrings(ByteSource& source, SectionRange range);
 std::string decodeString(ByteSource& source, SectionRange range, ByteSource::Offset offset);

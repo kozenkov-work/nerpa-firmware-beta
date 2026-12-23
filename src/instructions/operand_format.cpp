@@ -18,7 +18,7 @@ OperandFormat operandFormat(Opcode opcode) {
         case Opcode::Call:
             return {OperandKind::Address, std::nullopt};
         case Opcode::Host:
-            return {OperandKind::HostId, 1};
+            return {OperandKind::HostId, 2};
         case Opcode::Pop:
         case Opcode::Dup:
         case Opcode::Eq:

@@ -12,9 +12,13 @@ public:
     explicit Value(Float value) : data_(value) {}
     explicit Value(Bool value) : data_(value) {}
 
-    // Copy the input range into immutable storage owned by the new Value.
+    // Copy the input range. Appending may invalidate borrowed array views.
     static Value fromString(Str text);
     static Value fromArray(Array items);
+    static Value emptyArray(ArrayType type);
+    ValueType typeId() const;
+    void setElement(std::size_t index, Value value);
+    void append(Array values);
 
     template <class T>
     T get() const & {

@@ -14,8 +14,9 @@ struct SectionLabel {
     SectionRange SectionTable::* range;
 };
 
-constexpr std::array<SectionLabel, 4> labels{{
+constexpr std::array<SectionLabel, 5> labels{{
     {"*config", &SectionTable::config},
+    {"*types", &SectionTable::types},
     {"*variables", &SectionTable::variables},
     {"*strings", &SectionTable::strings},
     {"*text", &SectionTable::text},
