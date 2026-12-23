@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,9 @@
 class App {
 public:
 
+    App();
+    ~App();
+
     bool setup();
     void loop();
 
@@ -17,11 +21,13 @@ private:
     enum class State { Start, Settings, FileList, Console };
 
     static void printFromHost(void* context, const std::string& text);
-    static bool stopFromInput(void* context);
+    struct Program;
 
     bool loadFileList();
     void printToConsole(const std::string& text);
-    void runProgram(const std::string& fileName);
+    void startProgram(const std::string& fileName);
+    void tickProgram();
+    void stopProgram(const std::string& message);
     void updateScreen();
 
     void handleStart(const Buttons::Events& events);
@@ -41,5 +47,5 @@ private:
     std::vector<std::string> consoleLines_;
     int consoleScrollIndex_ = 0;
     bool consoleAutoScroll_ = true;
-    bool programStoppedByReset_ = false;
+    std::unique_ptr<Program> program_;
 };

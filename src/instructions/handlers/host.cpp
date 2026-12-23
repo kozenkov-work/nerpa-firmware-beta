@@ -2,7 +2,6 @@
 
 #include "hosts/shared/host.h"
 
-#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <string_view>
@@ -70,11 +69,10 @@ void invokeHost(DataStack& data, Host& host, HostOperand operand) {
             return;
         }
         case HostFunction::TimeMillis: {
-            const auto elapsed = std::trunc(host.timeMillis());
-            if (!(elapsed >= 0 && elapsed <= std::numeric_limits<Int>::max())) {
-                throw std::runtime_error("time_millis: value outside int range");
-            }
-            data.push(Value{static_cast<Int>(elapsed)});
+            constexpr auto periodMs = std::numeric_limits<Int>::max() + 1LL;
+            const auto elapsed = host.timeMillis();
+            if (elapsed < 0) throw std::runtime_error("time_millis: negative elapsed time");
+            data.push(Value{static_cast<Int>(elapsed % periodMs)});
             return;
         }
         case HostFunction::I2cBeginTransmission:

@@ -8,7 +8,11 @@
 #include "program.h"
 #include "hosts/shared/host.h"
 
-using LegacyHost = BasicHost<double>;
+class LegacyHost : public BasicHost<double> {
+public:
+    virtual int timeDelay(double milliseconds) = 0;
+    virtual double timeMillis() = 0;
+};
 
 class VM {
 public:

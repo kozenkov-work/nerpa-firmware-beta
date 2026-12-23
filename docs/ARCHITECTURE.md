@@ -89,7 +89,7 @@ Main responsibilities:
 
 Important implementation facts:
 
-- `runProgram()` executes the new streaming VM synchronously in the application task. While a program runs, the normal UI is not processed, but the VM checks the interrupt-driven RESET flag through `Esp32Host` before every instruction. RESET stops execution and leaves the console visible; a second RESET or BACK returns to the file list. UP, DOWN, SELECT and BACK remain available to the running program through `digitalRead`.
+- `startProgram()` prepares the source, host and VM in one heap allocation. Each console iteration processes buttons before calling `tickProgram()`. A slice ends on a delay, termination, error or a 3 ms budget checked between instructions. UP and DOWN scroll during execution. RESET stops the program and leaves the console visible. A second RESET or BACK returns to the file list. BACK also stops a running program.
 - Every `debugPrint` from the VM triggers a full screen redraw via the `Esp32Host` callback (`printFromHost` → `printToConsole` + `updateScreen`).
 - The Settings state currently only handles the Back event; the screen shows a placeholder.
 - SD mounting failure is reported on the display for 2 seconds, but setup continues and returns `true`. There is no remount attempt later; a card inserted after boot is not usable until restart.
@@ -137,7 +137,7 @@ The I2C transport uses a 129-byte transfer buffer with bounds checks; I2C error 
 | BACK / LEFT | 4 |
 | RESET | 15 |
 
-Polled buttons use a 40 ms debounce interval. `read()` returns an `Events` structure with one-shot press events. The application polls it from `App::loop()` with a 10 ms delay. The RESET ISR only sets a volatile flag; `readReset()` consumes it in task context and applies a 40 ms interval between accepted events. During VM execution, `readReset()` checks only this flag, so the other buttons remain available to the program.
+Polled buttons use a 40 ms debounce interval. `App::loop()` reads one-shot events once per iteration and sleeps for one FreeRTOS tick while a program is active, otherwise for 10 ms. The RESET ISR sets a volatile flag. Only `Buttons::read()` consumes it through `readReset()`, with 40 ms between accepted presses.
 
 Do not change the active-low behavior, pin assignments or debounce logic without checking the hardware and the application interaction model.
 
@@ -176,10 +176,10 @@ Do not enable automatic formatting on mount failure unless the user explicitly r
 - The streaming VM uses the [GPIO contract](../vm-contract.md#работа-с-пинами). Analog values are integers from 0 to 4095. Legacy tests retain the old floating-point interface.
 - `gpio/Adc.cpp` uses ADC oneshot with 12-bit resolution and 12 dB attenuation. Consecutive reads reuse the configured channel. Returning from digital I/O restores analog routing.
 - `gpio/Pwm.cpp` uses 5 kHz, 12-bit LEDC and one timer per active group. `gpio/Channels.h` shares a channel across equal duties. Classic supports 16 distinct intermediate values and S3 supports 8. Both endpoints use GPIO. Exhaustion stops the program with an error.
-- `timeDelay()` blocks the current FreeRTOS task for the requested millisecond interval; `timeMillis()` uses `esp_timer_get_time()` relative to the `startProgram()` timestamp captured when the prepared VM starts stepping.
-- `shouldStop()` calls back into `App` and reports a debounced RESET press.
+- `Host::timeDelay()` records a deadline using a 64-bit monotonic microsecond clock. Each platform checks the deadline before stepping the VM. Desktop sleeps in intervals of up to 5 ms, Web returns to its caller, and ESP32 keeps polling buttons. The VM accepts and returns signed 32-bit integer milliseconds. The VM reports elapsed milliseconds modulo 2³¹. The underlying clock and delay deadlines continue across the wrap.
+- ESP32 uses `esp_timer_get_time()`, Desktop uses `steady_clock`, and Web converts `emscripten_get_now()` to integer microseconds.
 
-`Esp32Host` receives a context pointer plus console and stop-check callbacks in its constructor; the callbacks point back to the owning `App` instance.
+`Esp32Host` forwards console output to its owning `App` via a callback.
 
 Do not put OLED or SD-card implementation details into the shared VM core. Platform-specific operations belong behind the Host interface.
 
@@ -200,12 +200,13 @@ app_main()
           ├── ESP-IDF GPIO
           └── callback → App console
 
-App::runProgram()
+App::startProgram()
   ├── ProgramStorage::isProgramAvailable()
   ├── ProgramStorage::programPath()
   ├── decoder::FileByteSource(path)
-  ├── nerpa::VM::prepare(source)
-  └── while (nerpa::VM::step(host) == Continue)
+  └── nerpa::VM::prepare(source)
+App::loop() → handleConsole() → tickProgram()
+  └── nerpa::VM::step(host) while ready and within budget
        └── Host operations → Esp32Host
 ```
 
@@ -255,7 +256,7 @@ Do not edit generated build output as a substitute for editing source or configu
 
 These are observations or verification gaps, not necessarily defects:
 
-1. The ESP32 application executes the VM synchronously inside `App::runProgram()`; normal UI input is unresponsive while a program runs. RESET provides cooperative cancellation through its interrupt flag, but the rest of the menu remains inactive until execution stops.
+1. A single VM instruction can exceed the execution budget. Slow SD reads or display transfers can postpone the next button poll.
 2. Every VM `debugPrint` triggers a full 1 KB framebuffer redraw over I2C.
 3. The Settings screen has no settings actions; it shows a placeholder text.
 4. The SD file list includes all regular files in the root directory, including hidden and service files (e.g. `System Volume Information`).

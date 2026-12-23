@@ -6,6 +6,7 @@
 #include <memory>
 #include <stdexcept>
 
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hosts/shared/file_byte_source.hpp"
@@ -15,6 +16,21 @@ namespace {
 constexpr int MAX_LINES = 3;
 constexpr std::size_t MAX_CONSOLE_LINES = 15;
 }
+
+// The source must outlive the VM. Keep both VM stacks off the app task stack.
+struct App::Program {
+    Program(App& app, const std::string& path)
+        : source(path), host(&app, printFromHost) {
+        vm.prepare(source);
+    }
+
+    decoder::FileByteSource source;
+    Esp32Host host;
+    nerpa::VM vm;
+};
+
+App::App() = default;
+App::~App() = default;
 
 bool App::setup() {
     std::printf("Nerpa: device starting\n");
@@ -59,23 +75,16 @@ void App::loop() {
             break;
         case State::Console:
             handleConsole(events);
+            if (program_) tickProgram();
             break;
     }
-    vTaskDelay(pdMS_TO_TICKS(10));
+    vTaskDelay(program_ ? 1 : pdMS_TO_TICKS(10));
 }
 
 void App::printFromHost(void* context, const std::string& text) {
     auto* app = static_cast<App*>(context);
     app->printToConsole(text);
     app->updateScreen();
-}
-
-bool App::stopFromInput(void* context) {
-    auto* app = static_cast<App*>(context);
-    if (!app->buttons_.readReset()) return false;
-
-    app->programStoppedByReset_ = true;
-    return true;
 }
 
 bool App::loadFileList() {
@@ -95,11 +104,10 @@ void App::printToConsole(const std::string& text) {
     }
 }
 
-void App::runProgram(const std::string& fileName) {
+void App::startProgram(const std::string& fileName) {
     consoleLines_.clear();
     consoleScrollIndex_ = 0;
     consoleAutoScroll_ = true;
-    programStoppedByReset_ = false;
     state_ = State::Console;
 
     printToConsole("Запуск: " + fileName);
@@ -111,29 +119,36 @@ void App::runProgram(const std::string& fileName) {
             throw std::runtime_error("Program file is not available: " + fileName);
         }
 
-        const std::string path = storage_.programPath(fileName);
-        std::printf("Preparing program %s\n", path.c_str());
-        decoder::FileByteSource source(path);
-        // The VM owns both fixed stacks. Keep them off the 8 KiB app task stack.
-        auto vm = std::make_unique<nerpa::VM>();
-        vm->prepare(source);
-        std::printf("Program prepared\n");
+        program_ = std::make_unique<Program>(*this, storage_.programPath(fileName));
         printToConsole("Исполнение...");
         updateScreen();
-
-        Esp32Host host(this, printFromHost, stopFromInput);
-        while (vm->step(host) == nerpa::StepResult::Continue) {}
-        if (programStoppedByReset_) {
-            std::printf("Program stopped by RESET: %s\n", fileName.c_str());
-            printToConsole("Программа остановлена");
-        } else {
-            std::printf("Program finished: %s\n", fileName.c_str());
-            printToConsole("Программа завершена");
-        }
     } catch (const std::exception& error) {
-        std::printf("Nerpa error: %s\n", error.what());
-        printToConsole(std::string("Ошибка: ") + error.what());
+        stopProgram(std::string("Ошибка: ") + error.what());
     }
+}
+
+void App::tickProgram() {
+    constexpr std::int64_t budgetUs = 3000;
+    auto& host = program_->host;
+    if (host.isWaiting()) return;
+
+    try {
+        const auto deadline = esp_timer_get_time() + budgetUs;
+        do {
+            if (program_->vm.step(host) == nerpa::StepResult::Stopped) {
+                stopProgram("Программа завершена");
+                return;
+            }
+        } while (!host.isWaiting() && esp_timer_get_time() < deadline);
+    } catch (const std::exception& error) {
+        stopProgram(std::string("Ошибка: ") + error.what());
+    }
+}
+
+void App::stopProgram(const std::string& message) {
+    program_.reset();
+    std::printf("%s\n", message.c_str());
+    printToConsole(message);
     updateScreen();
 }
 
@@ -178,7 +193,7 @@ void App::handleFileList(const Buttons::Events& events) {
         ++fileMenuIndex_;
     }
     if (events.back) state_ = State::Start;
-    if (events.select && !fileNames_.empty()) runProgram(fileNames_[fileMenuIndex_]);
+    if (events.select && !fileNames_.empty()) startProgram(fileNames_[fileMenuIndex_]);
 
     if (fileMenuIndex_ < fileTopIndex_) fileTopIndex_ = fileMenuIndex_;
     else if (fileMenuIndex_ >= fileTopIndex_ + MAX_LINES) {
@@ -198,6 +213,12 @@ void App::handleConsole(const Buttons::Events& events) {
             consoleAutoScroll_ = true;
         }
     }
-    if (events.back || events.reset) state_ = State::FileList;
+    if (events.back || events.reset) {
+        if (program_) {
+            stopProgram("Программа остановлена");
+            if (!events.back) return;
+        }
+        state_ = State::FileList;
+    }
     if (events.any()) updateScreen();
 }

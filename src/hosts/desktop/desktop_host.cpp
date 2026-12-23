@@ -1,11 +1,7 @@
 #include "desktop_host.h"
 
+#include <chrono>
 #include <iostream>
-#include <thread>
-
-void DesktopHost::startProgram() {
-    programStart_ = std::chrono::steady_clock::now();
-}
 
 void DesktopHost::debugPrint(const std::string& text) {
     std::cout << text << "\n";
@@ -48,13 +44,7 @@ int DesktopHost::analogRead(int pin) {
     return 0;
 }
 
-int DesktopHost::timeDelay(double milliseconds) {
-    std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(milliseconds));
-    return 0;
-}
-
-double DesktopHost::timeMillis() {
-    return std::chrono::duration<double, std::milli>(
-        std::chrono::steady_clock::now() - programStart_
-    ).count();
+std::int64_t DesktopHost::monotonicUs() const {
+    using namespace std::chrono;
+    return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
 }

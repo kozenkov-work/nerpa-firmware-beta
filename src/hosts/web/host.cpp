@@ -8,11 +8,6 @@
 WebHost::WebHost(Print print, ReadPin readPin)
     : print_(std::move(print)), readPin_(std::move(readPin)) {}
 
-void WebHost::startProgram() {
-    programStart_ = emscripten_get_now();
-    delayUntil_ = 0.0;
-}
-
 void WebHost::debugPrint(const std::string& text) {
     if (print_) print_(text);
 }
@@ -58,16 +53,6 @@ int WebHost::analogRead(int pin) {
     return value;
 }
 
-int WebHost::timeDelay(double milliseconds) {
-    if (!std::isfinite(milliseconds) || milliseconds < 0.0) return -1;
-    delayUntil_ = timeMillis() + milliseconds;
-    return 0;
-}
-
-double WebHost::timeMillis() {
-    return emscripten_get_now() - programStart_;
-}
-
-bool WebHost::isWaiting() {
-    return timeMillis() < delayUntil_;
+std::int64_t WebHost::monotonicUs() const {
+    return static_cast<std::int64_t>(emscripten_get_now() * 1000.0);
 }
