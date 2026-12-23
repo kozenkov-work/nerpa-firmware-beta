@@ -6,8 +6,8 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "legacy/tokenizer.h"
-#include "legacy/vm.h"
+#include "hosts/shared/file_byte_source.hpp"
+#include "vm/vm.h"
 
 namespace {
 constexpr int MAX_LINES = 3;
@@ -112,15 +112,15 @@ void App::runProgram(const std::string& fileName) {
         }
 
         const std::string path = storage_.programPath(fileName);
-        std::printf("Reading and tokenizing %s\n", path.c_str());
-        Tokenizer tokenizer;
-        const Program program = tokenizer.load(path);
-        std::printf("Program loaded: %zu instruction(s)\n", program.code.size());
+        std::printf("Preparing program %s\n", path.c_str());
+        decoder::FileByteSource source(path);
+        nerpa::VM vm;
+        vm.prepare(source);
+        std::printf("Program prepared\n");
         printToConsole("Исполнение...");
         updateScreen();
 
-        VM vm;
-        vm.run(program, &host_);
+        while (vm.step(host_) == nerpa::StepResult::Continue) {}
         if (programStoppedByReset_) {
             std::printf("Program stopped by RESET: %s\n", fileName.c_str());
             printToConsole("Программа остановлена");

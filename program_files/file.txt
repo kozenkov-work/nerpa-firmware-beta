@@ -1,0 +1,15 @@
+*config
+0:100
+1:0
+*variables
+*strings
+*text
+0:CONST 0x00 0x0000000A
+1:HOST 0x06
+2:CONST 0x00 0x00000014
+3:HOST 0x06
+4:CONST 0x04 0
+5:RET
+
+100:CONST 0x04 0
+101:RET

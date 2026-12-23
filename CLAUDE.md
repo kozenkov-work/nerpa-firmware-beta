@@ -144,10 +144,11 @@ SPI configuration:
 
 All buttons use INPUT_PULLUP and are active-low.
 
-- UP: GPIO 13
-- DOWN: GPIO 14
-- SELECT: GPIO 27
-- BACK: GPIO 26
+- UP: GPIO 17
+- DOWN: GPIO 16
+- SELECT / RIGHT: GPIO 13
+- BACK / LEFT: GPIO 4
+- RESET: GPIO 15
 
 Do not change pin assignments without an explicit reason and user approval.
 

@@ -1,3 +1,6 @@
+set(vm_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+include("${vm_dir}/vm/sources.cmake")
+
 idf_component_register(
     SRCS
         "main.cpp"
@@ -6,10 +9,7 @@ idf_component_register(
         "../input/Buttons.cpp"
         "../storage/ProgramStorage.cpp"
         "../host/Esp32Host.cpp"
-        "../../../legacy/stack.cpp"
-        "../../../legacy/value.cpp"
-        "../../../legacy/tokenizer.cpp"
-        "../../../legacy/vm.cpp"
+        ${nerpa_vm_sources}
     INCLUDE_DIRS
         "."
         "../app"
@@ -17,7 +17,7 @@ idf_component_register(
         "../input"
         "../storage"
         "../host"
-        "../../.."
+        "${vm_dir}"
     REQUIRES
         u8g2
         fatfs
