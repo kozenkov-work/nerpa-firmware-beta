@@ -1,6 +1,7 @@
 *config
 0:0
 1:10
+*types
 *variables
 0:0x00
 *strings
